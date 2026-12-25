@@ -142,13 +142,16 @@ export function useMoneyActions(data: MoneyData, month: string, refresh: () => P
       ),
     remindSub: ({ rowId }: Subscription, isOn: boolean) => submit(() => run("setSubscriptionRemind", rowId, isOn)),
     // `onSaved` comes with the new balances, which the second button opens
-    importStatement: (accountId: string, rows: ChosenRow[], importId: string, onSaved: () => void, onFixBalance: () => void) =>
-      submit(() => run("importStatement", accountId, rows, importId), undefined, {
+    importStatement: (accountId: string, rows: ChosenRow[], importId: string, onSaved: () => void, onFixBalance: () => void) => {
+      // Not always all of them: after a lost answer the server keeps what it saved the first time
+      let saved = rows.length;
+      return submit(() => run("importStatement", accountId, rows, importId), ({ count }) => (saved = count ?? saved), {
         onFresh: () => {
           onSaved();
-          toast(`Zaimportowano ${savedText(rows.length)}`, () => undoing(() => run("undoImport", importId)), "Cofnij", { label: "Popraw saldo", onPress: onFixBalance });
+          toast(`Zaimportowano ${savedText(saved)}`, () => undoing(() => run("undoImport", importId)), "Cofnij", { label: "Popraw saldo", onPress: onFixBalance });
         },
-      }),
+      });
+    },
     importSubs: ({ toSave, newOptions }: ReadSubs, onSaved: (rowIds: string[]) => void) => submit(() => run("importSubscriptions", data.subs.blockId, toSave, newOptions), ({ rowIds }) => onSaved(rowIds), { once: true }),
     undoSubsImport: (rowIds: string[], options: Record<string, string[]>, onSaved: () => void) =>
       submit(

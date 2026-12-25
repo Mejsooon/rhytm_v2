@@ -67,6 +67,10 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
   const [last, setLast] = useState<{ data: PhoneMoney; loadedAt: number } | null>(null);
   if (fresh && fresh !== last?.data) setLast({ data: fresh, loadedAt });
   const shown = fresh ? { data: fresh, loadedAt } : last;
+  // Balances are the same in every month, and the copy of another month can be older than the last change
+  const [newest, setNewest] = useState(last);
+  if (fresh && fresh !== newest?.data && loadedAt >= (newest?.loadedAt ?? 0)) setNewest({ data: fresh, loadedAt });
+  const accounts = newest?.data.accounts;
 
   // A change can end when another month is already on the screen, and that one has to be loaded again
   const latest = useRef(refresh);
@@ -83,7 +87,7 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
   const clock = useNow();
   const loaded = shown?.data;
   const today = loaded && localClock(loaded.timezone, clock).today;
-  const data = useMemo(() => loaded && today && { ...loaded, today, subs: { ...loaded.subs, subs: loaded.subs.subs.map((sub) => dueFrom(sub, today)) } }, [loaded, today]);
+  const data = useMemo(() => loaded && today && { ...loaded, today, accounts: accounts ?? loaded.accounts, subs: { ...loaded.subs, subs: loaded.subs.subs.map((sub) => dueFrom(sub, today)) } }, [loaded, today, accounts]);
   if (!shown || !data) return <Place title="Pieniądze">{hasFailed ? <Failed what="pieniędzy" onRetry={() => void refresh()} /> : <Txt color={colors.secondary}>Wczytuję pieniądze.</Txt>}</Place>;
   const now = monthOf(data.today);
   // The server answers with the current month when the asked one has nothing before it any more
@@ -129,6 +133,12 @@ function Content({ data, version, month, isReady, setMonth, refresh, retry, chil
   };
   const latestId = useLatest(openId);
   const latestData = useLatest(data);
+  // Changed one render later: together with the new copy of this month, that copy would never be shown nor remembered
+  const [nextMonth, setNextMonth] = useState<{ month: string } | null>(null);
+  const latestSetMonth = useLatest(setMonth);
+  useEffect(() => {
+    if (nextMonth) latestSetMonth()(nextMonth.month);
+  }, [nextMonth, latestSetMonth]);
   const actions = useMoneyActions(data, month, refresh, () => {
     if (latestId() !== openId) return false;
     show({ name: "limit", entry: openId !== 0 && sheet?.name === "tx" ? sheet.entry : undefined });
@@ -188,7 +198,7 @@ function Content({ data, version, month, isReady, setMonth, refresh, retry, chil
           change: (next) => patch("statement", (one) => ({ ...one, draft: { ...one.draft, ...next } })),
           onSaved: (day) => {
             close();
-            setMonth(monthOf(day));
+            setNextMonth({ month: monthOf(day) });
           },
           onFixBalance: () => {
             const now = latestData();

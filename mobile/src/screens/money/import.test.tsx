@@ -15,11 +15,13 @@ const mockRun = jest.fn();
 const mockPick = jest.fn();
 const mockRefresh = jest.fn(async () => {});
 let mockData: PhoneMoney;
+// The copy of an earlier month, saved before
+let mockOld: PhoneMoney | null;
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn(), dismissTo: jest.fn() }), usePathname: () => "/moduly/pieniadze", useLocalSearchParams: () => ({}), useNavigation: () => ({ isFocused: () => true }) }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "id" }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => true, onNetwork: () => () => {}, useNetworkNotice: () => null }));
-jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
+jest.mock("~/data/screens", () => ({ useScreen: (_name: string, month: string | null) => ({ data: (month && mockOld) || mockData, loadedAt: month ? 0 : 1, hasFailed: false, refresh: mockRefresh }) }));
 jest.mock("~/utils/pick-file", () => ({ pickFile: () => mockPick() }));
 
 let answers: Record<string, object>;
@@ -45,6 +47,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   jest.clearAllMocks();
   mockData = { ...money, subs: { ...money.subs, fields: FIELDS, subs: money.subs.subs.map((sub) => ({ ...sub, kind: { id: "Rozrywka", label: "Rozrywka" } })) } } as PhoneMoney;
+  mockOld = null;
   answers = { knownTransactions: { ok: true, known: [] } };
   mockRun.mockImplementation(async (name: string) => ({ ok: true, result: { ok: true, ...answers[name] } }));
   chosen("Data,Opis,Kwota\n16.11.2026,Lidl,-10.00\n13.11.2026,Zwrot,45.00\n");
@@ -67,6 +70,8 @@ it("saves the chosen rows of a statement and takes them back", async () => {
 });
 
 it("opens the account with its new balance from the message", async () => {
+  mockOld = { ...mockData, month: "2026-10" };
+  chosen("Data,Opis,Kwota\n16.10.2026,Lidl,-10.00\n13.10.2026,Zwrot,45.00\n");
   mockRefresh.mockImplementation(async () => {
     mockData = { ...mockData, accounts: mockData.accounts.map((account) => (account.id === "card" ? { ...account, balanceToday: 12_345 } : account)) };
   });
@@ -77,6 +82,27 @@ it("opens the account with its new balance from the message", async () => {
   await press("Importuj 2 transakcje");
   await press("Popraw saldo");
   expect(screen.getByLabelText("Saldo dziś, zł").props.value).toBe("123,45");
+});
+
+it("says how many rows the server has after a lost answer", async () => {
+  answers.importStatement = { count: 1 };
+  await show(<MoneyScreen />);
+  await press("Importuj wyciąg z banku");
+  await press(/^Wybierz plik CSV/);
+  await press("Dalej");
+  await press("Importuj 2 transakcje");
+  expect(await screen.findByText("Zaimportowano 1 transakcję")).toBeTruthy();
+});
+
+it("does not let the file change while it is compared", async () => {
+  await show(<MoneyScreen />);
+  await press("Importuj wyciąg z banku");
+  await press(/^Wybierz plik CSV/);
+  mockRun.mockReturnValue(new Promise(() => {}));
+  await press("Dalej");
+  await press("Zmień plik");
+  await press("Wstecz");
+  expect(screen.getByRole("button", { name: "Sprawdzam…" })).toBeDisabled();
 });
 
 it("keeps the rows when the save fails", async () => {

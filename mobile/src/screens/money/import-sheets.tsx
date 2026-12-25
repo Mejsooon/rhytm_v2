@@ -87,8 +87,8 @@ function Statement({ draft, data, change, onSaved, onFixBalance }: StatementProp
     };
     return (
       <>
-        <StatementColumns draft={draft} data={data} read={read} change={change} />
-        <Footer label={isChecking ? "Sprawdzam…" : "Dalej"} disabled={rows.length === 0 || isChecking} onBack={() => change({ step: 1, error: "" })} onPress={() => void compare()} />
+        <StatementColumns draft={draft} data={data} read={read} isWaiting={isChecking} change={change} />
+        <Footer label={isChecking ? "Sprawdzam…" : "Dalej"} disabled={rows.length === 0 || isChecking} isWaiting={isChecking} onBack={() => change({ step: 1, error: "" })} onPress={() => void compare()} />
       </>
     );
   }
@@ -112,7 +112,7 @@ const COLUMNS = [
   { key: "amount", label: "Kwota" },
 ] as const;
 
-function StatementColumns({ draft, data, read, change }: Pick<StatementProps, "draft" | "data" | "change"> & { read: ReadStatement }) {
+function StatementColumns({ draft, data, read, isWaiting, change }: Pick<StatementProps, "draft" | "data" | "change"> & { read: ReadStatement; isWaiting: boolean }) {
   const { file, columns, accountId, error } = draft;
   const [open, setOpen] = useState<string | null>(null);
   if (!file) return null;
@@ -120,7 +120,7 @@ function StatementColumns({ draft, data, read, change }: Pick<StatementProps, "d
   const note = skippedText(read);
   return (
     <ScrollView style={formStyles.scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-      <FileRow name={file.name} detail={rowsLabel(file.statement.rows.length)} onChange={() => change({ step: 1, error: "" })} />
+      <FileRow name={file.name} detail={rowsLabel(file.statement.rows.length)} disabled={isWaiting} onChange={() => change({ step: 1, error: "" })} />
       <Label>Konto</Label>
       <ChipLine label="Konto">
         {data.accounts
@@ -354,7 +354,7 @@ function FilePick({ limits, note, error, onPick }: { limits: string; note?: stri
   );
 }
 
-const FileRow = ({ name, detail, onChange }: { name: string; detail: string; onChange: () => void }) => (
+const FileRow = ({ name, detail, disabled, onChange }: { name: string; detail: string; disabled?: boolean; onChange: () => void }) => (
   <Card style={styles.file}>
     <View style={styles.grow}>
       <Txt numberOfLines={1}>{name}</Txt>
@@ -362,7 +362,7 @@ const FileRow = ({ name, detail, onChange }: { name: string; detail: string; onC
         {detail}
       </Txt>
     </View>
-    <Press onPress={onChange} style={styles.fileChange}>
+    <Press disabled={disabled} onPress={onChange} style={styles.fileChange}>
       <Txt color={colors.link} style={styles.link}>
         Zmień plik
       </Txt>
@@ -426,9 +426,10 @@ const Problem = ({ text }: { text: string }) => (
   </Txt>
 );
 
-const Footer = ({ label, disabled, onBack, onPress }: { label: string; disabled: boolean; onBack: () => void; onPress: () => void }) => (
+// `isWaiting`: the answer belongs to what is on the screen now, so nothing under it may change
+const Footer = ({ label, disabled, isWaiting, onBack, onPress }: { label: string; disabled: boolean; isWaiting?: boolean; onBack: () => void; onPress: () => void }) => (
   <View style={styles.footer}>
-    <Button kind="quiet" isNarrow label="Wstecz" onPress={onBack} />
+    <Button kind="quiet" isNarrow label="Wstecz" disabled={isWaiting} onPress={onBack} />
     <Button label={label} disabled={disabled} onPress={onPress} containerStyle={styles.grow} />
   </View>
 );
