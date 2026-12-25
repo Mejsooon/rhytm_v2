@@ -17,7 +17,8 @@ import { MemoryRow } from "./memory/memory-row";
 import { plainAnswer } from "./plain-answer";
 import { repeatsChange } from "./repeats-change";
 import { NeedCard } from "./returns/need-card";
-import type { AssistantChat, ChatConversation, ChatMessage } from "./use-assistant-chat";
+import type { ChatConversation, ChatMessage } from "./chat-core";
+import type { AssistantChat } from "./use-assistant-chat";
 import { citedPages } from "./web-source";
 
 // Inside a .group/message

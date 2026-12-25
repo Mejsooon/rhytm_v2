@@ -14,7 +14,8 @@ import type { ChatClock } from "./conversation-groups";
 import { repeatsChange } from "./repeats-change";
 import { AgreementLine } from "./returns/agreement-line";
 import { SOURCES } from "./sources";
-import { answerProblem, type AssistantChat, type ChatConversation } from "./use-assistant-chat";
+import { answerProblem, type ChatConversation } from "./chat-core";
+import type { AssistantChat } from "./use-assistant-chat";
 
 // Closer to the bottom than this counts as being there
 const BOTTOM_PX = 40;
