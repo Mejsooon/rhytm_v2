@@ -1,6 +1,6 @@
 # Płatności za Pro i Ultra (Stripe)
 
-**Stan:** szkic z 25.12.2026, czeka na zatwierdzenie przez Mejsona. Kodu jeszcze nie ma.
+**Stan:** zatwierdzony przez Mejsona 25.12.2026, razem z propozycjami z „Do decyzji”. Kodu jeszcze nie ma.
 
 ## Po co
 
@@ -45,10 +45,10 @@ W aplikacji na komputer płatność otwiera się w przeglądarce. Po powrocie do
 
 **Jedno źródło prawdy: Stripe.** rhytm trzyma tylko kopię stanu abonamentu i z niej wylicza plan.
 
-- **Tabela `billing_subscriptions`**, jeden wiersz na konto: identyfikatory klienta i abonamentu, plan, okres, stan, koniec okresu, czy wygasa, zaplanowana zmiana, data zakupu, data ostatniej dopłaty. Użytkownik czyta tylko swój wiersz, zapisuje wyłącznie serwer.
+- **Tabela `billing_subscriptions`**, jeden wiersz na konto: identyfikatory klienta i abonamentu, plan, okres, stan, koniec okresu, kiedy wygasa i data zakupu. Zaplanowana zmiana i data ostatniej dopłaty dochodzą w pakiecie 3. Użytkownik czyta tylko swój wiersz, zapisuje wyłącznie serwer.
 - **Funkcja w bazie `apply_subscription`** w jednej transakcji zapisuje wiersz i ustawia `profiles.plan`. Stany `active` i `past_due` dają plan, każdy inny daje Free. Tylko klucz serwera może ją wywołać.
 - **Konta z planem nadanym ręcznie** nie mają wiersza, więc nic im nie zmienia planu.
-- **`/api/stripe/webhook`** sprawdza podpis, a potem pobiera aktualny abonament ze Stripe, zamiast ufać treści zdarzenia. Dzięki temu powtórzone albo spóźnione zdarzenie niczego nie psuje. Błąd zapisu zwraca 500 i Stripe próbuje ponownie. Obsługuje zakończenie zakupu, zmiany abonamentu, opłacone i nieudane rachunki, zwroty i spory.
+- **`/api/stripe/webhook`** sprawdza podpis, a potem pobiera aktualny abonament ze Stripe, zamiast ufać treści zdarzenia. Dzięki temu powtórzone albo spóźnione zdarzenie niczego nie psuje. Błąd zapisu zwraca 500 i Stripe próbuje ponownie. Obsługuje powstanie, zmianę i koniec abonamentu; odnowienie i nieudana płatność też są jego zmianą. Spory i zwroty zrobione ręcznie Mejson prowadzi w panelu Stripe, a anulowany tam abonament wyłącza plan tą samą drogą.
 - **Akcje serwera** w `src/features/billing/`: rozpoczęcie zakupu, zmiana planu, rezygnacja i jej cofnięcie, zmiana karty, odstąpienie. Serwer sam bierze konto z sesji i cenę z listy, przeglądarka podaje tylko plan i okres. Zakup jest zablokowany, gdy abonament już trwa.
 - **Ceny** mają w Stripe stałe nazwy (`pro_month`, `pro_year`, `ultra_month`, `ultra_year`). Zakłada je skrypt, a test pilnuje zgodności z `src/features/plan/limits.ts`.
 - **E-mail o odstąpieniu** idzie przez Resend, z którego korzystają już wiadomości konta. Potwierdzenia płatności i przypomnienie 7 dni przed odnowieniem wysyła Stripe.
@@ -68,7 +68,7 @@ Kanwa i jej kopia zmieniają się w pakietach 2 i 3, razem z ekranami:
 |---|---|---|
 | 1 | tabela, `apply_subscription`, webhook, skrypt z cenami | tak, przed wdrożeniem kodu |
 | 2 | zakup, ekran planu Pro i Ultra, potwierdzenia, makiety | nie |
-| 3 | zmiana planu, rezygnacja, odstąpienie z e-mailem, nieudana płatność, usuwanie konta, makiety | nie |
+| 3 | zmiana planu, rezygnacja, odstąpienie z e-mailem, nieudana płatność, usuwanie konta, makiety | tak, przed wdrożeniem kodu |
 | 4 | start: prawdziwe klucze, regulamin i polityka, strona, próbny zakup i zwrot | nie |
 
 Pakiety 1–3 powstają w środowisku testowym. Pakiet 4 czeka na konto Stripe, prawnika i doradcę podatkowego.
@@ -91,7 +91,7 @@ Pakiety 1–3 powstają w środowisku testowym. Pakiet 4 czeka na konto Stripe, 
 
 Stripe ma dodatek do naliczania podatków (Stripe Tax). Na start go nie włączamy, chyba że doradca powie inaczej.
 
-## Do decyzji
+## Zatwierdzone propozycje
 
 | Propozycja | Koszt pomyłki |
 |---|---|
