@@ -4,16 +4,15 @@
 // use the same projection, so without WebGL, without a network and in tests they stay in place.
 import { createContext, useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { Maximize2 } from "lucide-react";
+import { Maximize, Maximize2, Minus, Plus, type LucideIcon } from "lucide-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
 import { cn } from "@/lib/utils";
-import { clampZoom, fitView, mapGrid, mapScale, MAX_ZOOM, project, unproject, type MapBounds, type MapSize, type MapView } from "./map-math";
+import { clampZoom, fitView, mapGrid, mapScale, MAX_ZOOM, project, unproject, type MapBounds, type MapLine, type MapPadding, type MapSize, type MapView } from "./map-math";
 import { MAP_STYLES } from "./map-styles";
 import type { LatLon } from "./model";
 
-export type { MapBounds };
-export type MapLine = { id: string; coords: [lon: number, lat: number][]; color: string; dashed: boolean; dotted?: boolean; dim?: boolean };
+export type { MapBounds, MapLine };
 
 const ATTRIBUTION = [
   ["OpenFreeMap", "https://openfreemap.org"],
@@ -35,6 +34,7 @@ export function BaseMap({
   interactive = false,
   pageScroll = false,
   look = "route",
+  isPhone = false,
   lines = [],
   onClick,
   className,
@@ -45,12 +45,14 @@ export function BaseMap({
   style: "outline" | "streets";
   // A change moves the view smoothly
   bounds: MapBounds;
-  padding?: number;
+  padding?: number | MapPadding;
   interactive?: boolean;
   // A map on a scrolled page: the wheel zooms only with Ctrl, and the buttons include a return to the whole area
   pageScroll?: boolean;
   // The look of lines, the scale bar and the north arrow on the outline: the trips map or the route map
   look?: "overview" | "route";
+  // Drawn for the phone app: big round buttons, no grid and no scale
+  isPhone?: boolean;
   lines?: MapLine[];
   // A click outside the markers
   onClick?: (p: LatLon) => void;
@@ -163,7 +165,7 @@ export function BaseMap({
     else setMoved(null);
   }
 
-  const grid = style === "outline" ? mapGrid(view, size) : null;
+  const grid = style === "outline" && !isPhone ? mapGrid(view, size) : null;
   const isRoute = look === "route";
   return (
     <div
@@ -214,18 +216,25 @@ export function BaseMap({
             {lines.map((l) => {
               const d = `M${l.coords.map(([lon, lat]) => project(view, size, { lat, lon })).map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L")}`;
               return (
-                <g key={l.id} fill="none" strokeLinejoin="round" className="transition-opacity duration-200" opacity={l.dim ? 0.3 : 1}>
+                <g key={l.id} fill="none" strokeLinejoin="round" className="transition-opacity duration-200" opacity={l.dim ? (isPhone ? 0.45 : 0.3) : 1}>
                   {isRoute && <path d={d} stroke="#fff" strokeWidth={7} strokeLinecap="round" />}
-                  <path d={d} stroke={l.color} strokeWidth={isRoute ? 3 : 1.75} strokeLinecap={isRoute && !l.dotted ? "butt" : "round"} strokeDasharray={l.dotted ? "0.1 6" : l.dashed ? (isRoute ? "7 5" : "5 5") : undefined} />
+                  <path d={d} stroke={l.color} strokeWidth={isRoute ? 3 : isPhone ? 2.5 : 1.75} strokeLinecap={isRoute && !l.dotted ? "butt" : "round"} strokeDasharray={l.dotted ? "0.1 6" : l.dashed ? (isRoute ? "7 5" : "5 5") : undefined} />
                 </g>
               );
             })}
           </svg>
-          {(style === "outline" || pageScroll) && <ScaleBar view={view} isRoute={isRoute} />}
+          {(style === "outline" || pageScroll) && !isPhone && <ScaleBar view={view} isRoute={isRoute} />}
           <div className="pointer-events-none absolute inset-0">{children}</div>
         </ViewContext>
       )}
-      {interactive && (
+      {isPhone && (interactive || onClick) && (
+        <span data-map-overlay="" className="absolute top-2.5 right-2.5 z-10 grid gap-1.5">
+          <PhoneButton label="Przybliż" Icon={Plus} onClick={() => zoomBy(1)} />
+          <PhoneButton label="Oddal" Icon={Minus} onClick={() => zoomBy(-1)} />
+          {interactive && <PhoneButton label="Pokaż całość" Icon={Maximize} onClick={showAll} />}
+        </span>
+      )}
+      {interactive && !isPhone && (
         <span data-map-overlay="" className="absolute top-2.5 right-2.5 z-10 flex flex-col overflow-hidden rounded-[6px] border border-black/10 bg-white shadow-[0_1px_2px_rgba(0,0,0,.1)]">
           {([["Przybliż", "+", 1], ["Oddal", "−", -1]] as const).map(([name, sign, delta]) => (
             <button
@@ -252,7 +261,7 @@ export function BaseMap({
         </span>
       )}
       {/* OpenFreeMap requires the full attribution */}
-      <span data-map-overlay="" className="absolute right-0 bottom-0 z-10 flex gap-[.5ch] bg-white/80 px-1.5 py-px text-xs leading-4 whitespace-nowrap text-muted-foreground">
+      <span data-map-overlay="" className={cn("absolute right-0 bottom-0 z-10 flex text-xs whitespace-nowrap", isPhone ? "left-0 justify-center gap-3 bg-white/86 leading-[22px] text-[#3f3f46]" : "gap-[.5ch] bg-white/80 px-1.5 py-px leading-4 text-muted-foreground")}>
         {ATTRIBUTION.map(([name, href]) => (
           <a key={href} href={href} target="_blank" rel="noreferrer" className="text-inherit no-underline outline-none hover:underline focus-visible:shadow-focus-inset">
             {name}
@@ -262,6 +271,12 @@ export function BaseMap({
     </div>
   );
 }
+
+const PhoneButton = ({ label, Icon, onClick }: { label: string; Icon: LucideIcon; onClick: () => void }) => (
+  <button type="button" aria-label={label} onClick={onClick} className="grid size-11 place-items-center rounded-full border-0 bg-white text-[#18181b] shadow-[0_1px_5px_rgba(24,24,27,.22)] outline-none focus-visible:shadow-focus-inset active:bg-[#f4f4f5]">
+    <Icon aria-hidden="true" className="size-[19px]" strokeWidth={2.25} />
+  </button>
+);
 
 function ScaleBar({ view, isRoute }: { view: MapView; isRoute: boolean }) {
   const { km, px } = mapScale(view);

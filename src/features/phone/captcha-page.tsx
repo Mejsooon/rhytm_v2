@@ -4,15 +4,9 @@ import { Turnstile } from "@marsidev/react-turnstile";
 
 import { TEST_SITE_KEY } from "@/components/auth/turnstile-widget";
 import type { CaptchaMessage } from "./contract";
+import { tellPhone } from "./tell-phone";
 
-declare global {
-  interface Window {
-    // Added by the web view of the phone app
-    ReactNativeWebView?: { postMessage(message: string): void };
-  }
-}
-
-const tell = (message: CaptchaMessage) => window.ReactNativeWebView?.postMessage(JSON.stringify(message));
+const tell = (message: CaptchaMessage) => tellPhone(message);
 
 // Turnstile does not work in a native app. The phone opens this page in a web view and shows it only when Cloudflare
 // asks something.

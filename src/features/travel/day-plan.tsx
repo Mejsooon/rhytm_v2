@@ -13,7 +13,7 @@ import { parseAmount } from "@/features/money/model";
 import { FERR } from "@/features/sport/sport-dialog";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import { calendarCount, DAY_COLORS, dayPoints, dayRoute, dayText, kmText, legText, parseTime, placeKey, pointNumbers, timeText, tripBudget, tripDays, tripMoney, TRAVEL_NAME, tzShift, type PlanRow, type PointKind, type RouteLeg, type TripPage } from "./model";
+import { calendarCount, dayColor, dayPoints, dayRoute, dayText, kmText, legText, parseTime, placeKey, pointNumbers, timeText, tripBudget, tripDays, tripMoney, TRAVEL_NAME, tzShift, type PlanRow, type PointKind, type RouteLeg, type TripPage } from "./model";
 import { TRAVELS, type Travel } from "./routes";
 import { ENTRANCE, FOOT } from "./trip-ui";
 import { useRowFocus } from "./use-row-focus";
@@ -22,7 +22,6 @@ import type { useTripSave } from "./use-trip-save";
 export const KIND_ICON: Record<PointKind, LucideIcon> = { air: Plane, bed: Bed, see: Landmark, food: Utensils, transit: TrainFront };
 const TRAVEL_ICON: Record<Travel, LucideIcon> = { walk: Footprints, car: CarFront, straight: Route };
 export const SUFFIX = "pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-xs text-muted-foreground not-italic";
-export const dayColor = (day: number) => DAY_COLORS[(day - 1) % DAY_COLORS.length];
 
 export type PointDraft = { title: string; start: string; end: string; cost: string };
 export const EMPTY_DRAFT: PointDraft = { title: "", start: "", end: "", cost: "" };

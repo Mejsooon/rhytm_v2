@@ -10,6 +10,8 @@ const PUBLIC_PATHS = [
   "/prywatnosc",
   // Turnstile for the phone app
   "/telefon/sprawdzenie",
+  // An empty map; the phone app gives it the places
+  "/telefon/mapa",
 ];
 // /api/cron/: pg_net from Supabase calls it without a session; the route checks the secret itself (Authorization:
 // Bearer)

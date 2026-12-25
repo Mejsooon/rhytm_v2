@@ -116,4 +116,20 @@ test.describe("API of the phone app", () => {
     });
     expect(await state.json()).toEqual({ result: { stage: "start", deletionRequestedAt: null, isOnboarded: false } });
   });
+
+  test("the page with the map opens without an account and waits for the places", async ({ page }) => {
+    await page.addInitScript(() => {
+      const messages: string[] = [];
+      Object.assign(window, { messages, ReactNativeWebView: { postMessage: (message: string) => messages.push(message) } });
+    });
+    await page.goto("/telefon/mapa");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { messages: string[] }).messages)).toContain('{"type":"ready"}');
+    await page.evaluate(() => {
+      const at = { lat: 38.711, lon: -9.13 };
+      const mark = { id: "fado", at, color: "#c2410c", kind: "place", text: "1", label: "Museu do Fado" };
+      window.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ type: "map", look: "route", label: "Mapa trasy", fit: [at], padding: { x: 40, top: 40, bottom: 40 }, lines: [], marks: [mark], use: "route" }) }));
+    });
+    await page.getByRole("button", { name: "Museu do Fado" }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { messages: string[] }).messages)).toContain('{"type":"mark","id":"fado"}');
+  });
 });
