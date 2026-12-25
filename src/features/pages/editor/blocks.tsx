@@ -61,6 +61,12 @@ function CalloutIcon({ value, onPick }: { value: string; onPick: (icon: string) 
   );
 }
 
+// `children`: how the web draws it
+function Drawn({ block, children }: { block: { id: string; type: string; props: Record<string, unknown> }; children: ReactNode }) {
+  const { renderCard } = useBlockContext();
+  return renderCard ? renderCard(block) : children;
+}
+
 const callout = createReactBlockSpec(
   { type: "callout", propSchema: { ...colorProps, icon: { default: "emoji:💡" } }, content: "inline" },
   {
@@ -68,7 +74,9 @@ const callout = createReactBlockSpec(
     experimental_keyboard: { emptyEnterResets: true },
     render: ({ block, editor, contentRef }) => (
       <>
-        <CalloutIcon value={block.props.icon} onPick={(icon) => editor.updateBlock(block.id, { props: { icon } })} />
+        <Drawn block={block}>
+          <CalloutIcon value={block.props.icon} onPick={(icon) => editor.updateBlock(block.id, { props: { icon } })} />
+        </Drawn>
         <p ref={contentRef} />
       </>
     ),
@@ -150,14 +158,16 @@ const image = createReactBlockSpec(
   { type: "image", propSchema: { url: { default: "" }, caption: { default: "" }, name: { default: "" } }, content: "none" },
   {
     render: ({ block, editor }) => (
-      <Picture
-        id={block.id}
-        url={block.props.url}
-        name={block.props.name}
-        caption={block.props.caption}
-        images={() => docImages(editor.document as unknown as DocBlock[])}
-        onCaption={(caption) => editor.updateBlock(block.id, { props: { caption } })}
-      />
+      <Drawn block={block}>
+        <Picture
+          id={block.id}
+          url={block.props.url}
+          name={block.props.name}
+          caption={block.props.caption}
+          images={() => docImages(editor.document as unknown as DocBlock[])}
+          onCaption={(caption) => editor.updateBlock(block.id, { props: { caption } })}
+        />
+      </Drawn>
     ),
     // The image address is private, so only the caption leaves the editor
     toExternalHTML: ({ block }) => (block.props.caption ? <p>{block.props.caption}</p> : null),
@@ -215,20 +225,22 @@ const bookmark = createReactBlockSpec(
   { type: "bookmark", propSchema: { url: { default: "" }, title: { default: "" } }, content: "none" },
   {
     render: ({ block, editor }) => (
-      <Link
-        id={block.id}
-        url={block.props.url}
-        title={block.props.title}
-        onUrl={(url) => editor.updateBlock(block.id, { props: { url } })}
-        // Outside undo: Ctrl+Z after typing an address should return to the field, not just remove the title
-        onTitle={(title) =>
-          editor.getBlock(block.id) &&
-          editor.transact((tr) => {
-            tr.setMeta("addToHistory", false);
-            editor.updateBlock(block.id, { props: { title } });
-          })
-        }
-      />
+      <Drawn block={block}>
+        <Link
+          id={block.id}
+          url={block.props.url}
+          title={block.props.title}
+          onUrl={(url) => editor.updateBlock(block.id, { props: { url } })}
+          // Outside undo: Ctrl+Z after typing an address should return to the field, not just remove the title
+          onTitle={(title) =>
+            editor.getBlock(block.id) &&
+            editor.transact((tr) => {
+              tr.setMeta("addToHistory", false);
+              editor.updateBlock(block.id, { props: { title } });
+            })
+          }
+        />
+      </Drawn>
     ),
     toExternalHTML: ({ block }) => {
       const href = linkHref(block.props.url);
@@ -263,7 +275,7 @@ function PageBlock({ id }: { id: string }) {
 
 const page = createReactBlockSpec(
   { type: "page", propSchema: { ref: { default: "" } }, content: "none" },
-  { render: ({ block }) => <PageBlock id={block.props.ref} />, toExternalHTML: ({ block }) => <PageTitle id={block.props.ref} /> },
+  { render: ({ block }) => <Drawn block={block}><PageBlock id={block.props.ref} /></Drawn>, toExternalHTML: ({ block }) => <PageTitle id={block.props.ref} /> },
 );
 function PageTitle({ id }: { id: string }) {
   return <p>{useBlockContext().host.pageInfo(id)?.title ?? ""}</p>;
@@ -289,7 +301,7 @@ function Db({ blockId, refId }: { blockId: string; refId: string }): ReactNode {
 
 const database = createReactBlockSpec(
   { type: "database", propSchema: { ref: { default: "" }, from: { default: "" } }, content: "none" },
-  { render: ({ block }) => <Db blockId={block.id} refId={block.props.ref} />, toExternalHTML: () => <p>Baza danych</p> },
+  { render: ({ block }) => <Drawn block={block}><Db blockId={block.id} refId={block.props.ref} /></Drawn>, toExternalHTML: () => <p>Baza danych</p> },
 )();
 // Events from inside the database belong to it, not to the editor (DocEditor passes on a block dragged over a database)
 const renderDatabaseBlock = database.implementation.render!;

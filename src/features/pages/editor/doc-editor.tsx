@@ -3,7 +3,7 @@
 import "@blocknote/core/style.css";
 import "./editor.css";
 
-import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type JSX, type Ref } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type DragEvent, type JSX, type Ref } from "react";
 import { BlockNoteEditor, createExtension } from "@blocknote/core";
 import { pl } from "@blocknote/core/locales";
 import { BlockNoteViewRaw, FormattingToolbarController, SideMenuController, SuggestionMenuController } from "@blocknote/react";
@@ -18,13 +18,13 @@ import { BlockMenu } from "./block-menu";
 import { schema, type Editor } from "./blocks";
 import { cleanDoc } from "./clean-doc";
 import { blocksLabel, duplicate, insertItem, isEmptyText, openToggle, remove, setColor, turnInto } from "./commands";
-import { refsToClone } from "./database-refs";
 import { FormatToolbar } from "./format-toolbar";
 import { BlockContext, type EditorApi, type EditorHost } from "./host";
 import { isTextBlock, searchMenu } from "./menu";
 import { afterSpace, HANDLE_OPTIONS, SLASH_OPTIONS, TOOLBAR_OPTIONS } from "./placement";
 import { SlashMenu } from "./slash-menu";
 import { useBlockSelection } from "./use-block-selection";
+import { useUniqueDatabases } from "./use-unique-databases";
 
 export type { DatabaseView, EditorApi, EditorHost } from "./host";
 
@@ -45,7 +45,7 @@ const search = async (query: string) => searchMenu(query);
 // Shortcuts call the current functions of the component, while the editor outlives a single render
 const ACTIONS = new WeakMap<object, { menu(id: string): void; duplicate(id: string): void; leaveTop(): boolean }>();
 
-function createEditor(initial: DocBlock[], ariaLabel: string): Editor {
+export function createEditor(initial: DocBlock[], ariaLabel: string): Editor {
   const doc = cleanDoc(initial);
   for (const b of eachBlock(doc)) if (b.type === "toggleListItem") openToggle(b.id, true);
   return BlockNoteEditor.create({
@@ -121,42 +121,13 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
   const [menu, setMenu] = useState<{ id: string; x: number; y: number; several: boolean } | null>(null);
   const [uploading, setUploading] = useState<ReadonlySet<string>>(new Set());
   const [focusField, setFocusField] = useState<string | null>(null);
-  // Database id → the block that showed it last; includes databases created in this session
-  const databaseOwners = useRef<Map<string, string> | null>(null);
 
   const [editor] = useState(() => createEditor(initial, ariaLabel));
 
-  // A host that remembers created databases, so they are not taken for foreign ones
-  const hostWithDatabases = useMemo<EditorHost>(() => {
-    const register = (id: string) => {
-      databaseOwners.current?.set(id, "");
-      return id;
-    };
-    return { ...host, createDatabase: (v) => register(host.createDatabase(v)), cloneDatabase: (from) => register(host.cloneDatabase(from)) };
-  }, [host]);
+  const { hostWithDatabases, keepDatabasesUnique } = useUniqueDatabases(editor, host);
 
   const moveLine = useRef<HTMLDivElement>(null);
   const selection = useBlockSelection(container, moveLine, editor, hostWithDatabases);
-
-  // Copies databases that stand in the document twice or came from another page. true = the document changed.
-  const keepDatabasesUnique = (): boolean => {
-    const doc = editor.document as DocBlock[];
-    const current = [...eachBlock(doc)].filter((b) => b.type === "database" && b.props?.ref);
-    // On opening all databases in the document are ours; a repeated one stays with its first block
-    databaseOwners.current ??= new Map(current.toReversed().map((b) => [String(b.props?.ref), b.id]));
-    const clones = refsToClone(doc, databaseOwners.current);
-    for (const b of current) if (!clones.some((k) => k.blockId === b.id)) databaseOwners.current.set(String(b.props?.ref), b.id);
-    if (!clones.length) return false;
-    editor.transact((tr) => {
-      // Outside undo: Ctrl+Z should remove the pasted block instead of giving it the foreign database back
-      tr.setMeta("addToHistory", false);
-      for (const { blockId, from } of clones) editor.updateBlock(blockId, { type: "database", props: { ref: hostWithDatabases.cloneDatabase(from), from: "" } });
-    });
-    return true;
-  };
-  useEffect(() => {
-    if (!databaseOwners.current) keepDatabasesUnique();
-  });
 
   useEffect(() => {
     const removeFailedDatabase = (e: Event) => {
