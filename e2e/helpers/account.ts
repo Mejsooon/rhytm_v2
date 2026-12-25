@@ -31,6 +31,38 @@ export async function waitForTurnstile(page: Page): Promise<void> {
     .toBe(true);
 }
 
+// In place of Cloudflare's script, which sometimes answers CI with an error instead. The test secret of Supabase accepts
+// any token. The delay is there because the real widget never answers inside `render` or `reset`.
+const TURNSTILE_STUB = `(() => {
+  const widgets = new Map();
+  const solve = (id) => setTimeout(() => {
+    const widget = widgets.get(id);
+    if (!widget) return;
+    widget.input.value = "XXXX.DUMMY.TOKEN.XXXX";
+    widget.options.callback?.(widget.input.value);
+  });
+  window.turnstile = {
+    render(container, options) {
+      const id = "stub-" + Math.random();
+      const input = Object.assign(document.createElement("input"), { type: "hidden", name: "cf-turnstile-response" });
+      container.append(input);
+      widgets.set(id, { input, options });
+      solve(id);
+      return id;
+    },
+    reset(id) {
+      widgets.get(id).input.value = "";
+      solve(id);
+    },
+    remove(id) {
+      widgets.get(id)?.input.remove();
+      widgets.delete(id);
+    },
+    getResponse: (id) => widgets.get(id)?.input.value,
+  };
+  window.onloadTurnstileCallback?.();
+})()`;
+
 // Account with a confirmed email created through the admin API (faster than through the form). `onboarded` sets the
 // profile as after onboarding, so /dzis works at once. Returns the user id.
 export async function createConfirmedUser(
@@ -126,12 +158,18 @@ async function createUser(
   return data.user.id;
 }
 
-// Returns right after submitting (the test itself checks where that leads)
+// Returns right after submitting (the test itself checks where that leads). Tests that only need a session get the
+// stub; tests of signing in itself pass "real".
 export async function logInViaForm(
   page: Page,
   email: string,
   password: string,
+  turnstile: "stub" | "real" = "stub",
 ): Promise<void> {
+  if (turnstile === "stub")
+    await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js*", (route) =>
+      route.fulfill({ contentType: "text/javascript", body: TURNSTILE_STUB }),
+    );
   await page.goto("/logowanie");
   await page.locator('input[name="email"]').fill(email);
   await page.locator('input[name="password"]').fill(password);
