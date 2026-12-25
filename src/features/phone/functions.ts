@@ -21,6 +21,10 @@ import { MODULE_KEYS, TILE_KEYS } from "@/features/modules/model";
 import { importCsvRows, restoreRow } from "@/features/pages/actions";
 import { importOptionsSchema, importRowsSchema as csvRowsSchema } from "@/features/pages/schemas";
 import { createNamedPage } from "@/features/pages/doc-actions";
+import { addBook, deleteBook, deleteGenre, finishBook, patchBook, restoreBook, restoreGenre, saveGenre, setBookGoal, undoBook, updateBook } from "@/features/learn/book-actions";
+import { addCourse, deleteTerm, dropLessonTime, loadStudyBusy, restoreTerm, saveTerm, setLearnGoal, setTermDone, undoTerm } from "@/features/learn/course-actions";
+import { loadLearn } from "@/features/learn/load-learn";
+import { bookGoalSchema, bookInputSchema, bookUndoSchema, courseChangeSchema, courseInputSchema, courseUndoSchema, finishInputSchema, genreInputSchema, learnGoalSchema, logIdsSchema, termInputSchema } from "@/features/learn/schemas";
 import { markRead } from "@/features/notifications/inbox-actions";
 import { saveNotificationSettings, sendTestPush } from "@/features/notifications/actions";
 import { savePhoneDevice, setDeviceEnabled } from "@/features/notifications/push-actions";
@@ -70,6 +74,7 @@ import { loadPhoneCalendar } from "./calendar";
 import type { PhoneAccount } from "./check-phone";
 import type { AccountStage, PhoneFunctions } from "./contract";
 import { loadPhoneHabits } from "./habits";
+import { changeCourseAtOnce, undoCourseAtOnce } from "./learn";
 import { loadPhoneModules } from "./modules";
 import { searchPhone } from "./search";
 import { loadPhoneSettings } from "./settings";
@@ -229,6 +234,34 @@ export const PHONE_FUNCTIONS: PhoneList = {
   undoImport: { stages: ["active"], args: z.tuple([idSchema]), run: ([importId]) => undoImport(importId) },
   importSubscriptions: { stages: ["active"], args: z.tuple([idSchema, csvRowsSchema, importOptionsSchema]), run: ([blockId, rows, options]) => importCsvRows(blockId, [], rows, options) },
   undoImportSubscriptions: { stages: ["active"], args: z.tuple([importUndoSchema.shape.rowIds, importUndoSchema.shape.options]), run: ([rowIds, options]) => undoImportSubscriptions(rowIds, options) },
+  learn: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadLearn(supabase, userId) },
+  addCourse: { stages: ["active"], args: z.tuple([courseInputSchema]), run: ([input]) => addCourse(input) },
+  changeCourse: { stages: ["active"], args: z.tuple([idSchema, z.array(courseChangeSchema).min(1).max(3), z.string().max(40)]), run: ([id, changes, seenUpdatedAt]) => changeCourseAtOnce(id, changes, seenUpdatedAt) },
+  // As JSON: the result of the save goes back to the letter
+  undoCourse: { stages: ["active"], args: z.tuple([z.array(z.json().refine((undo) => courseUndoSchema.safeParse(undo).success)).max(3)]), run: ([undo]) => undoCourseAtOnce(undo) },
+  dropLessonTime: { stages: ["active"], args: z.tuple([logIdsSchema]), run: ([logIds]) => dropLessonTime(logIds) },
+  setLearnGoal: { stages: ["active"], args: z.tuple([learnGoalSchema]), run: ([hours]) => setLearnGoal(hours) },
+  studyBusy: { stages: ["active"], args: z.tuple([idSchema.nullable()]), run: ([excludeCourseId]) => loadStudyBusy(excludeCourseId ?? undefined) },
+  saveTerm: { stages: ["active"], args: z.tuple([termInputSchema]), run: ([input]) => saveTerm(input) },
+  undoTerm: { stages: ["active"], args: z.tuple([termInputSchema.extend({ id: idSchema, done: z.boolean() })]), run: ([before]) => undoTerm(before) },
+  setTermDone: { stages: ["active"], args: z.tuple([idSchema, z.boolean()]), run: ([id, done]) => setTermDone(id, done) },
+  deleteTerm: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteTerm(id) },
+  restoreTerm: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => restoreTerm(id) },
+  addBook: { stages: ["active"], args: z.tuple([bookInputSchema]), run: ([input]) => addBook(input) },
+  updateBook: { stages: ["active"], args: z.tuple([idSchema, bookInputSchema]), run: ([id, input]) => updateBook(id, input) },
+  patchBook: {
+    stages: ["active"],
+    args: z.tuple([idSchema, z.strictObject({ status: bookInputSchema.shape.status, page: bookInputSchema.shape.page, rating: bookInputSchema.shape.rating, genreId: bookInputSchema.shape.genreId }).partial()]),
+    run: ([id, patch]) => patchBook(id, patch),
+  },
+  finishBook: { stages: ["active"], args: z.tuple([idSchema, finishInputSchema]), run: ([id, input]) => finishBook(id, input) },
+  undoBook: { stages: ["active"], args: z.tuple([bookUndoSchema]), run: ([before]) => undoBook(before) },
+  deleteBook: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteBook(id) },
+  restoreBook: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => restoreBook(id) },
+  setBookGoal: { stages: ["active"], args: z.tuple([bookGoalSchema]), run: ([goal]) => setBookGoal(goal) },
+  saveGenre: { stages: ["active"], args: z.tuple([genreInputSchema]), run: ([input]) => saveGenre(input) },
+  deleteGenre: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteGenre(id) },
+  restoreGenre: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => restoreGenre(id) },
   showTodayRenewals: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on]) => setTodayRenewals(on) },
   showRenewals: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on], { supabase, userId }) => showRenewals(supabase, userId, on) },
   markMissed: { stages: ["active"], args: z.tuple([sportTargetSchema, skipReasonSchema.nullable()]), run: ([target, reason]) => markMissed(target, reason) },

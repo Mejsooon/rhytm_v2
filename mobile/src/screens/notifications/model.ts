@@ -69,13 +69,12 @@ const LATER: [string, string][] = [
   ["/projekty", "Projekty"],
   ["/odzywianie", "Odżywianie"],
   ["/podroze", "Podróże"],
-  ["/nauka", "Nauka"],
   ["/hasla", "Hasła"],
   ["/rozmowy", "Rozmowy"],
 ];
 
 // Where a notification leads: a screen of the phone, or the name of one that is not here yet
-export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock | null): { day: IsoDate } | { habitId: string } | { workout: string } | { month: string | null } | { path: "/dzis" | "/nawyki" | "/moduly/pieniadze/subskrypcje" | "/moduly/sport" | "/moduly/sport/trwa" | `/moduly/sport/${"szablony" | "cwiczenia"}/${string}` | "/moduly/ustawienia" | "/moduly/ustawienia/powiadomienia" } | { later: string } {
+export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock | null): { day: IsoDate } | { habitId: string } | { workout: string } | { month: string | null } | { path: "/dzis" | "/nawyki" | "/moduly/pieniadze/subskrypcje" | "/moduly/nauka" | "/moduly/nauka/kursy" | `/moduly/nauka/kurs/${string}` | "/moduly/sport" | "/moduly/sport/trwa" | `/moduly/sport/${"szablony" | "cwiczenia"}/${string}` | "/moduly/ustawienia" | "/moduly/ustawienia/powiadomienia" } | { later: string } {
   if (block) return { day: block.day };
   const day = url.match(/^\/kalendarz\?(?:.*&)?data=(\d{4}-\d{2}-\d{2})/)?.[1];
   if (day) return { day };
@@ -85,6 +84,10 @@ export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock |
   if (url.startsWith("/ustawienia")) return { path: url.startsWith("/ustawienia/powiadomienia") ? "/moduly/ustawienia/powiadomienia" : "/moduly/ustawienia" };
   const later = LATER.find(([path]) => url.startsWith(path));
   if (later) return { later: later[1] };
+  if (url.startsWith("/nauka")) {
+    const courseId = url.match(/^\/nauka\/kursy\?(?:.*&)?kurs=([0-9a-f-]{36})/)?.[1];
+    return { path: courseId ? `/moduly/nauka/kurs/${courseId}` : url.startsWith("/nauka/kursy") ? "/moduly/nauka/kursy" : "/moduly/nauka" };
+  }
   if (url.startsWith("/pieniadze/subskrypcje")) return { path: "/moduly/pieniadze/subskrypcje" };
   // null: the current one, also when Money is open on another
   if (url.startsWith("/pieniadze")) return { month: url.match(/[?&]miesiac=(\d{4}-(?:0[1-9]|1[0-2]))/)?.[1] ?? null };
