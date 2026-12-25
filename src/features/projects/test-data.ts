@@ -129,9 +129,9 @@ export const PROJECTS: Project[] = [
     ],
     tasks: TASKS_V3,
     future: [
-      { blockId: "b1", title: "rhytm — kod", taskTitle: "Projekty", date: "2026-11-18", startMin: 540, endMin: 660, origin: "project", foreign: false },
-      { blockId: "b2", title: "rhytm — kod", taskTitle: "Ustawienia i kosz", date: "2026-11-20", startMin: 540, endMin: 720, origin: "project", foreign: false },
-      { blockId: "b3", title: "rhytm — landing", taskTitle: null, date: "2026-11-21", startMin: 840, endMin: 960, origin: "calendar", foreign: false },
+      { blockId: "b1", day: "2026-11-18", title: "rhytm — kod", taskTitle: "Projekty", date: "2026-11-18", startMin: 540, endMin: 660, origin: "project", foreign: false },
+      { blockId: "b2", day: "2026-11-20", title: "rhytm — kod", taskTitle: "Ustawienia i kosz", date: "2026-11-20", startMin: 540, endMin: 720, origin: "project", foreign: false },
+      { blockId: "b3", day: "2026-11-21", title: "rhytm — landing", taskTitle: null, date: "2026-11-21", startMin: 840, endMin: 960, origin: "calendar", foreign: false },
     ],
     doneWeek: [{ key: "r:2026-11-17", title: "rhytm — kod", date: "2026-11-17", startMin: 600, endMin: 750 }],
     weeks: weeks(0, 0, 90, 420, 570, 150),
@@ -184,8 +184,8 @@ export const PROJECTS: Project[] = [
       makeTask({ id: "fb-4", title: "Kontakt", milestoneId: "fb1" }),
     ],
     future: [
-      { blockId: "b4", title: "Framer — strona klienta", taskTitle: null, date: "2026-11-18", startMin: 900, endMin: 1020, origin: "calendar", foreign: false },
-      { blockId: "b5", title: "Framer — strona klienta", taskTitle: null, date: "2026-11-20", startMin: 780, endMin: 900, origin: "calendar", foreign: false },
+      { blockId: "b4", day: "2026-11-18", title: "Framer — strona klienta", taskTitle: null, date: "2026-11-18", startMin: 900, endMin: 1020, origin: "calendar", foreign: false },
+      { blockId: "b5", day: "2026-11-20", title: "Framer — strona klienta", taskTitle: null, date: "2026-11-20", startMin: 780, endMin: 900, origin: "calendar", foreign: false },
     ],
   }),
   makeProject({

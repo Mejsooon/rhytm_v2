@@ -27,7 +27,11 @@ import type { savePhoneDevice, setDeviceEnabled } from "@/features/notifications
 import type { saveOnboardingStep } from "@/features/onboarding/actions";
 import type { OnboardingDraft, Step } from "@/features/onboarding/model";
 import type { Plan } from "@/features/plan/limits";
+import type { deleteArea, saveArea, undoDeleteArea } from "@/features/projects/area-actions";
 import type { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
+import type { ProjectsData } from "@/features/projects/model";
+import type { addProject, changeProject, loadProjectBusy, planAttention, undoProject } from "@/features/projects/project-actions";
+import type { deleteTask as deleteProjectTask, setTaskStatus } from "@/features/projects/task-actions";
 import type { changePassword, requestEmailChange, revokeSession } from "@/features/settings/account-actions";
 import type { saveClock, saveGoals, saveTrackedSports } from "@/features/settings/actions";
 import type { loadAccountSettings, loadCategorySettings, loadGeneralSettings, loadNotificationSettings } from "@/features/settings/load-settings";
@@ -74,6 +78,7 @@ import type { ActionResult } from "@/lib/action-result";
 import type { ChangeResult, PhoneChange } from "./changes";
 import type { removeForever, restoreFromTrash, undoRestore } from "./trash";
 import type { changeCourseAtOnce, undoCourseAtOnce } from "./learn";
+import type { ProjectHistory, saveProjectTask, undoProjectTask } from "./projects";
 
 export const PHONE_PATH = "/api/telefon";
 // Before there is a session: no token and no cookies
@@ -349,6 +354,23 @@ export type PhoneFunctions = {
   saveGenre: Web<typeof saveGenre>;
   deleteGenre: Web<typeof deleteGenre>;
   restoreGenre: Web<typeof restoreGenre>;
+  projects: () => ProjectsData;
+  // Six weeks of time and the log, newest first
+  projectHistory: (id: string) => ProjectHistory;
+  // What stands in the calendar in the next 60 days, without the fixed blocks of this project
+  projectBusy: (projectId: string | null) => Awaited<ReturnType<typeof loadProjectBusy>>;
+  addProject: Web<typeof addProject>;
+  changeProject: Web<typeof changeProject>;
+  // Undoes every change of a project and of its tasks, except for saveProjectTask
+  undoProject: Web<typeof undoProject>;
+  planAttention: Web<typeof planAttention>;
+  saveProjectTask: Web<typeof saveProjectTask>;
+  undoProjectTask: Web<typeof undoProjectTask>;
+  setProjectTaskStatus: Web<typeof setTaskStatus>;
+  deleteProjectTask: Web<typeof deleteProjectTask>;
+  saveArea: Web<typeof saveArea>;
+  deleteArea: Web<typeof deleteArea>;
+  undoDeleteArea: Web<typeof undoDeleteArea>;
   markMissed: Web<typeof markMissed>;
   restoreToPlan: Web<typeof restoreToPlan>;
   extendRun: Web<typeof extendRun>;
