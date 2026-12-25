@@ -16,6 +16,7 @@ import { colors, fonts } from "~/theme";
 
 import { Turn } from "./blocks";
 import { Cell, Pill } from "./cell";
+import { columnSheet } from "./column-sheet";
 import { PART, ShowMore, type ViewProps } from "./database";
 import { useLook, usePages } from "./provider";
 import { type Line, linesOf } from "./tree";
@@ -28,7 +29,7 @@ const HEIGHTS: Record<Line["kind"], number> = { group: 46, row: 54, add: 48, sum
 
 // Names stay while the other columns move under them, so both halves draw the same lines at the same heights
 export function TableView({ store, view, onOpen, onAdd }: ViewProps) {
-  const { notYet } = usePages();
+  const { open } = usePages();
   const [{ expanded, picked }, change] = useLook(store.id);
   const [shown, setShown] = useState(PART);
   const scale = Math.max(1, useWindowDimensions().fontScale);
@@ -59,7 +60,7 @@ export function TableView({ store, view, onOpen, onAdd }: ViewProps) {
     if (grouping) store.setSettings({ grouping: { ...grouping, collapsed: grouping.collapsed.includes(key) ? grouping.collapsed.filter((one) => one !== key) : [...grouping.collapsed, key] } });
   };
   const head = (field: PageField, isName: boolean) => (
-    <Press key={field.id} accessibilityLabel={`Kolumna: ${field.name}`} onPress={() => notYet("Zmiana kolumn")} style={[styles.head, isName ? styles.nameHead : { width: widthOf(field) }, { height: HEAD * scale }]}>
+    <Press key={field.id} accessibilityLabel={`Kolumna: ${field.name}`} onPress={() => open(columnSheet(store.id, field))} style={[styles.head, isName ? styles.nameHead : { width: widthOf(field) }, { height: HEAD * scale }]}>
       <Txt variant="secondary" color={colors.secondary} numberOfLines={1} style={styles.shrink}>
         {field.name}
       </Txt>
@@ -74,7 +75,7 @@ export function TableView({ store, view, onOpen, onAdd }: ViewProps) {
           <View style={[styles.right, { minWidth: width }]}>
             <View style={styles.line}>
               {columns.map((field) => head(field, false))}
-              <Press accessibilityLabel="Nowa kolumna" onPress={() => notYet("Nowa kolumna")} style={[styles.newColumn, { height: HEAD * scale }]}>
+              <Press accessibilityLabel="Nowa kolumna" onPress={() => open(columnSheet(store.id, null))} style={[styles.newColumn, { height: HEAD * scale }]}>
                 <Plus size={18} color={colors.secondary} />
               </Press>
             </View>

@@ -6,7 +6,7 @@ import type { AccountStage, PhoneFunctions, PhoneSession } from "@/features/phon
 
 import { AGENT, call, type CallResult } from "~/api/call";
 
-import { removeExport, storage } from "./storage";
+import { removeSharedFiles, storage } from "./storage";
 
 // Public by design, the web sends the same key to every browser. RLS guards the data.
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "https://yazntcoocfxfxqqevxoh.supabase.co";
@@ -66,7 +66,7 @@ let leaving: Promise<void> = Promise.resolve();
 
 async function forget(keepChanges: boolean) {
   const saved = await storage.getItem(SESSION).catch(() => null);
-  removeExport();
+  removeSharedFiles();
   await Promise.allSettled([storage.removeItem(SESSION), storage.removeItem(ACCOUNT), storage.removeAll("screen-"), ...(keepChanges ? [] : [storage.removeAll("changes-"), storage.removeAll("workouts-")])]);
   // The server hears about it when it can. Nobody waits for that.
   if (saved) void auth.admin.signOut((JSON.parse(saved) as { access_token: string }).access_token, "local").catch(() => {});
@@ -164,7 +164,7 @@ export function finishGreeting(next: Greeting | null = null) {
 
 // The last known account opens the app at once, also without the internet, and the server corrects it
 export async function startSession(): Promise<void> {
-  removeExport();
+  removeSharedFiles();
   // A phone that cannot open its keychain right now has not lost the session
   const read = await Promise.all([storage.getItem(SESSION), storage.getItem(ACCOUNT)]).catch(() => null);
   if (!read) return set({ status: "unknown" });

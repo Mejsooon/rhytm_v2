@@ -5,10 +5,11 @@ import { colors, fonts } from "~/theme";
 
 import { Card } from "./card";
 
-export function SearchField({ label, placeholder, value, onChange, style }: { label: string; placeholder: string; value: string; onChange: (text: string) => void; style?: StyleProp<ViewStyle> }) {
+type Props = { label: string; placeholder: string; value: string; onChange: (text: string) => void; noIcon?: boolean; style?: StyleProp<ViewStyle> };
+export function SearchField({ label, placeholder, value, onChange, noIcon, style }: Props) {
   return (
     <Card style={[styles.card, style]}>
-      <Search size={18} color={colors.secondary} />
+      {!noIcon && <Search size={18} color={colors.secondary} />}
       <TextInput accessibilityLabel={label} placeholder={placeholder} placeholderTextColor="#75757c" autoCorrect={false} autoComplete="off" returnKeyType="search" value={value} onChangeText={onChange} style={styles.input} />
     </Card>
   );

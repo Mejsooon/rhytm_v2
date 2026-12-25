@@ -44,6 +44,14 @@ async function filesOf(supabase: Db, docs: DocBlock[][], icons: string[]): Promi
   return Object.fromEntries((await Promise.all([sign(supabase, "page-images", images), sign(supabase, "page-icons", own)])).flat());
 }
 
+export async function loadPhoneIcons(supabase: Db, userId: string): Promise<{ path: string; url: string }[]> {
+  // shortcut: the 200 newest icons, as on the web
+  const { data, error } = await supabase.storage.from("page-icons").list(userId, { limit: 200, sortBy: { column: "created_at", order: "desc" } });
+  if (error) throw new Error(error.message);
+  const signed = await sign(supabase, "page-icons", data.filter(({ name }) => name.endsWith(".png")).map(({ name }) => `${userId}/${name}`));
+  return signed.map(([path, url]) => ({ path, url }));
+}
+
 const rowsOf = (databases: LoadedDatabase[]) => databases.flatMap(({ rows }) => rows);
 
 async function loadRowNames(supabase: Db, userId: string): Promise<Map<string, string[]>> {
