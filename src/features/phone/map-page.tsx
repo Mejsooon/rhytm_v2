@@ -67,7 +67,7 @@ function Marks({ marks, canTap }: { marks: SceneMark[]; canTap: boolean }) {
 function PlaceMark({ mark: { id, text, label, color, isOn }, canTap }: { mark: SceneMark; canTap: boolean }) {
   const circle = (
     <span className={cn("grid size-7 place-items-center rounded-full text-sm leading-none font-bold text-white tabular-nums shadow-[0_0_0_2.5px_#fff,0_2px_6px_rgba(24,24,27,.3)] transition-transform", isOn && "scale-125")} style={{ background: color }}>
-      {text || <BedDouble aria-hidden="true" className="size-[15px]" strokeWidth={2.25} />}
+      {id === "bed" ? <BedDouble aria-hidden="true" className="size-[15px]" strokeWidth={2.25} /> : text}
     </span>
   );
   if (!canTap) return <span className="pointer-events-none">{circle}</span>;

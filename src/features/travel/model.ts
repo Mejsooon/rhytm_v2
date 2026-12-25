@@ -480,7 +480,7 @@ export const emptyDays = (d: TripData, timezone: string) => tripDays(d.trip).fil
 
 // null = no address
 export const pointAt = (trip: Pick<Trip, "stayAt">, p: TripPoint): LatLon | null => (p.atStay ? trip.stayAt : p.at);
-const sameSpot = (a: LatLon | null, b: LatLon | null) => !!a && !!b && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lon - b.lon) < 1e-5;
+export const sameSpot = (a: LatLon | null, b: LatLon | null) => !!a && !!b && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lon - b.lon) < 1e-5;
 // Points in the same place share it (selection on the map and in the plan): "bed" = the stay, a point without an
 // address has its own
 export const placeKey = (trip: Pick<Trip, "stayAt">, p: TripPoint): string =>

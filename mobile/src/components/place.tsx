@@ -36,6 +36,8 @@ type Props = {
   overlay?: React.ReactNode;
   // For a screen that scrolls by itself: its view, and a word about where it stands
   scroll?: { view: React.RefObject<ScrollViewInstance | null>; onMove: (y: number) => void };
+  // While a finger moves a map on it
+  isHeld?: boolean;
   // Under the content, instead of the place for the tab bar
   bottomSpace?: number;
   children?: React.ReactNode;
@@ -43,7 +45,7 @@ type Props = {
 
 // Background of a tab: content scrolls under a faded top and under the tab bar. The title stands under the row
 // of round buttons.
-export function Place({ title, titleEnd, lead, large, hero, cover, shortTitle, left, right, onTitleLongPress, overlay, scroll, bottomSpace, children }: Props) {
+export function Place({ title, titleEnd, lead, large, hero, cover, shortTitle, left, right, onTitleLongPress, overlay, scroll, isHeld = false, bottomSpace, children }: Props) {
   const insets = useSafeAreaInsets();
   const top = topEdge(insets.top);
   const bottom = bottomEdge(insets.bottom);
@@ -59,6 +61,7 @@ export function Place({ title, titleEnd, lead, large, hero, cover, shortTitle, l
     <View style={styles.screen}>
       <ScrollView
         ref={scroll?.view}
+        scrollEnabled={!isHeld}
         automaticallyAdjustKeyboardInsets={scroll !== undefined}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: hasPicture ? 0 : top + (large || !title ? 56 : 62) + barSpace, paddingBottom: bottomSpace ?? bottom + TAB_BAR_HEIGHT + 40 }}

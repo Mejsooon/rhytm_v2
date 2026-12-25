@@ -21,7 +21,7 @@ import type { Actions } from "./use-actions";
 import { clockText, dayRange, dayText, joined, onDay } from "./words";
 
 export type TripPlace = "trip" | "expense" | "map";
-type Props = { data: LoadedDay; day: Day; actions: Actions; onTrip: (place: TripPlace) => void };
+type Props = { data: LoadedDay; day: Day; actions: Actions; onTrip: (place: TripPlace, day?: number | null) => void };
 
 export function Trip({ data, day, actions, onTrip }: Props) {
   const toast = useToast();
@@ -95,7 +95,7 @@ export function Trip({ data, day, actions, onTrip }: Props) {
           {phase === "on" ? (
             <>
               <Button label="Dodaj wydatek" containerStyle={styles.grow} onPress={() => onTrip("expense")} />
-              <Button kind="quiet" label="Mapa" containerStyle={styles.grow} onPress={() => onTrip("map")} />
+              <Button kind="quiet" label="Mapa" containerStyle={styles.grow} onPress={() => onTrip("map", card.day)} />
             </>
           ) : (
             <>

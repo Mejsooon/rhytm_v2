@@ -12,6 +12,7 @@ import { tripDays, type TripSummary } from "@/features/travel/model";
 
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
+import { MapView } from "~/components/map-view";
 import { Press } from "~/components/press";
 import { SectionHead } from "~/components/section-head";
 import { Txt } from "~/components/text";
@@ -19,6 +20,7 @@ import { Quiet } from "~/screens/learn/look";
 import { colors, fonts } from "~/theme";
 
 import { Amount, MoreRow, TripPage } from "./look";
+import { dayScene } from "./map-model";
 import { clockNote, dayPlan, dayTiles, MODULE, type PlanItem, subtitleOf } from "./model";
 import { useTravel } from "./provider";
 import { useRoutes } from "./use-routes";
@@ -44,6 +46,7 @@ function Plan({ trip: saved, asked }: { trip: TripSummary; asked: number | null 
   // The trip can get shorter in the meantime
   const day = Math.min(chosen, count);
   const { title, note, items } = dayPlan(trip, day, data, live);
+  const scene = dayScene(trip, day);
   const shift = clockNote(trip.trip, timezone);
   const add = () => openPoint(trip, null, day);
   const open = ({ point, bookingId }: PlanItem) => {
@@ -68,6 +71,11 @@ function Plan({ trip: saved, asked }: { trip: TripSummary; asked: number | null 
           );
         })}
       </ScrollView>
+      {scene && (
+        <Press accessibilityLabel={`Otwórz mapę dnia ${day}, ${scene.marks.map(({ label }) => label).join(", ")}`} onPress={() => router.push({ pathname: `${MODULE}/mapa/[id]`, params: { id: trip.trip.id, day: String(day) } })} containerStyle={styles.map}>
+          <MapView scene={scene} height={210} style={styles.round} />
+        </Press>
+      )}
       <SectionHead title={title} note={note} />
       {items.length === 0 ? (
         <Card style={styles.empty}>
@@ -148,6 +156,8 @@ const styles = StyleSheet.create({
   strong: { fontFamily: fonts.semibold },
   days: { marginHorizontal: -16 },
   daysBody: { gap: 5, paddingHorizontal: 16, paddingBottom: 2, flexGrow: 1 },
+  map: { marginTop: 12 },
+  round: { borderRadius: 28 },
   dayBox: { flexGrow: 1 },
   day: { minWidth: 62, minHeight: 72, borderRadius: 18, backgroundColor: colors.card, alignItems: "center", justifyContent: "center", boxShadow: "0 0 0 0.5px rgba(24,24,27,0.1)" },
   dayOn: { backgroundColor: colors.text },

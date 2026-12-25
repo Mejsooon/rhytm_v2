@@ -1,16 +1,15 @@
 import type { MapScene, SceneMark } from "@/features/phone/map-scene";
 import { flightArc } from "@/features/travel/map-math";
-import { dayColor, dayRoute, distanceKm, hasMap, hoursText, kmText, type LatLon, mapMarks, placeKey, routeLines, sameSpot, timeText, tripDays, type TripPoint, type TripSummary } from "@/features/travel/model";
+import { dayColor, dayRoute, hasMap, hoursText, kmText, type LatLon, mapMarks, placeKey, routeLines, sameSpot, timeText, tripDays, type TripPoint, type TripSummary } from "@/features/travel/model";
 import type { Travel } from "@/features/travel/routes";
 
-import type { PlaceRow } from "./form-model";
-import { joined } from "./model";
+import { joined } from "~/screens/today/words";
 
 const BED = "#18181b";
 const HOME_COLOR = "#18181b";
 // Room for the number circles, the buttons on the right and the names of the sources at the bottom
 const ROUTE = { x: 34, top: 34, bottom: 50 };
-const WITH_BUTTONS = { x: 64, top: 34, bottom: 50 };
+const WITH_BUTTONS = { x: 72, top: 34, bottom: 50 };
 
 // Trips with the way from home. `top`: what is written over the map
 export function tripsScene(trips: TripSummary[], top = 40): MapScene | null {
@@ -90,17 +89,13 @@ export function dayWays(trip: TripSummary, day: number) {
 }
 export const waysText = (day: number, travel: Travel | null) => `Trasa, dzień ${day}: ${travel === "walk" ? "pieszo" : travel === "car" ? "samochodem" : "blisko pieszo, dalej samochodem"}`;
 
-const PICKED = "#c2410c";
-// Where to look for a place: the stay, what was found, and the chosen one
-export function pickScene(near: LatLon | null, stayAt: LatLon | null, rows: PlaceRow[], picked: LatLon | null): MapScene | null {
-  const center = stayAt ?? near;
-  if (!center && !picked) return null;
-  const shown = picked ? [] : rows.filter(({ choice }) => !stayAt || distanceKm(choice, stayAt) > 0.01).slice(0, 3);
+// Where the place is: the stay and the chosen one
+export function pickScene(near: LatLon | null, stayAt: LatLon | null, picked: LatLon | null, color: string): MapScene | null {
+  const center = picked ?? stayAt ?? near;
+  if (!center) return null;
   const marks = [
     ...(stayAt ? [bedMark(stayAt, "Nocleg")] : []),
-    ...shown.map(({ key, title, choice }, i): SceneMark => ({ id: key, at: choice, color: PICKED, kind: "place", text: String(i + 1), label: title })),
-    ...(picked && !(stayAt && sameSpot(picked, stayAt)) ? [{ id: "picked", at: picked, color: PICKED, kind: "place", text: "•", label: "Wybrane miejsce" } satisfies SceneMark] : []),
+    ...(picked && !(stayAt && sameSpot(picked, stayAt)) ? [{ id: "picked", at: picked, color, kind: "place", text: "", label: "Wybrane miejsce" } satisfies SceneMark] : []),
   ];
-  const fit = marks.length ? marks.map(({ at }) => at) : [center!];
-  return { type: "map", look: "route", label: "Mapa okolicy", fit, padding: WITH_BUTTONS, lines: [], marks, use: "pick" };
+  return { type: "map", look: "route", label: "Mapa okolicy", fit: marks.length ? marks.map(({ at }) => at) : [center], padding: WITH_BUTTONS, lines: [], marks, use: "pick" };
 }

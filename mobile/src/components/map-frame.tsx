@@ -16,7 +16,7 @@ const isOurs = (url: string) => url === ORIGIN || url.startsWith(`${ORIGIN}/`);
 const SOURCES = ["https://openfreemap.org/", "https://www.openmaptiles.org/", "https://www.openstreetmap.org/copyright"];
 
 export function MapFrame({ text, onMessage, onFail }: MapFrameProps) {
-  const view = useRef<WebView>(null);
+  const view = useRef<WebView<object>>(null);
   const isReady = useRef(false);
   const draw = () => view.current?.injectJavaScript(`window.dispatchEvent(new MessageEvent("message", { data: ${JSON.stringify(text)} })); true;`);
   useEffect(() => {

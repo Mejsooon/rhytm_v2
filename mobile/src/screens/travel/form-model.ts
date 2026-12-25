@@ -341,6 +341,9 @@ export function knownPlaces({ trip, points }: TripSummary): PlaceRow[] {
   for (const { place, address, at, kind, atStay } of points) if (at && !atStay && place && !used.has(place.toLowerCase())) used.set(place.toLowerCase(), { ...at, title: place, address, kind, atStay: false });
   return [...(stayAt ? [{ ...stayAt, title: stay || "Nocleg", address: stayAddress, kind: "bed" as const, atStay: true }] : []), ...used.values()].map((choice) => placeRow(choice, stayAt));
 }
+export const tappedRow = (at: LatLon, name: string, stayAt: LatLon | null): PlaceRow => ({ ...placeRow({ ...at, title: name.trim() || "Punkt na mapie", address: "", kind: "see", atStay: false }, stayAt), key: "tapped" });
+// "Wskazane na mapie, 1,2 km od noclegu."
+export const tappedText = (at: LatLon, stayAt: LatLon | null) => `${joined("Wskazane na mapie", stayAt && `${fromStay(at, stayAt)} od noclegu`)}.`;
 export const foundRows = (places: Place[], stayAt: LatLon | null) => places.map((place) => placeRow({ ...place, atStay: false }, stayAt));
 
 export type ExpenseDraft = { edit: TripPayment | null; id: string; tripId: string; text: string; description: string; accountId: string };

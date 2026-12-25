@@ -184,7 +184,7 @@ export const LegView = ({ leg }: { leg: Leg }) => (
 );
 
 // The name of the trip stands above every page of its own
-export function TripPage({ id, title, lead, children, ...page }: { id: string; title: string; lead: (trip: TripSummary) => string; children: (trip: TripSummary) => React.ReactNode } & Pick<ComponentProps<typeof ModulePage>, "add" | "onEdit" | "editLabel">) {
+export function TripPage({ id, title, lead, children, ...page }: { id: string; title: string; lead: (trip: TripSummary) => string; children: (trip: TripSummary) => React.ReactNode } & Pick<ComponentProps<typeof ModulePage>, "add" | "onEdit" | "editLabel" | "isHeld">) {
   const trip = useTravel().tripOf(id);
   if (!trip) return <Missing />;
   return (
