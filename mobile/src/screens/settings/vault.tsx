@@ -129,7 +129,11 @@ export function VaultSettingsScreen() {
               scoreOf={masterPasswordStrength}
               onSave={async ({ current, next }) => {
                 const result = await changeMasterPassword(current, next);
-                if (!result.ok) return result.message;
+                if (!result.ok) {
+                  // A lock has closed this form, and it has to be known which password is valid
+                  if (!isUnlocked()) toast(result.message);
+                  return result.message;
+                }
                 close();
                 toast("Hasło główne zmienione");
                 return null;
@@ -147,6 +151,7 @@ export function VaultSettingsScreen() {
             onDone: () => {
               close();
               toast("Sejf zresetowany");
+              void refresh();
             },
             onFailed: toast,
           }),

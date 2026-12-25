@@ -15,6 +15,7 @@ let mockAccount: object;
 let mockOnline: boolean;
 const mockWatchers = new Set<() => void>();
 jest.mock("./turn-on-crypto", () => ({ turnOnCrypto: () => true }));
+jest.mock("~/data/freshness", () => ({ markChanged: () => {} }));
 jest.mock("~/data/network", () => ({ isOnline: () => mockOnline }));
 jest.mock("~/auth/storage", () => ({ storage: { getItem: async (name: string) => mockFiles.get(name) ?? null, setItem: async (name: string, value: string) => void mockFiles.set(name, value) } }));
 jest.mock("~/auth/session", () => ({
@@ -96,11 +97,20 @@ test("five wrong passwords stop the vault for five minutes, also after a new sta
   mockOnline = false;
   for (const left of [4, 3, 2]) expect(await vault.unlockVault("nie to")).toMatchObject({ reason: "wrong", message: `To nie to hasło. Zostały ${left} próby.` });
   expect(await vault.unlockVault("nie to")).toMatchObject({ message: "To nie to hasło. Została 1 próba." });
-  await vault.unlockVault("nie to");
+  expect(await vault.unlockVault("nie to")).toMatchObject({ reason: "blocked", message: "Za dużo prób. Spróbuj ponownie za 5 minut." });
   expect(await vault.unlockVault(PASSWORD)).toMatchObject({ reason: "blocked" });
   expect(JSON.parse(mockFiles.get("vault-u1")!).attempts).toEqual({ left: 0, until: Date.now() + 300_000 });
   later(300_000);
   expect(await vault.unlockVault(PASSWORD)).toEqual({ ok: true });
+});
+
+test("leaving the app while the server is asked does not give an attempt back", async () => {
+  mockRun.mockImplementation(() => new Promise(() => {}));
+  void vault.unlockVault("nie to");
+  while (mockRun.mock.calls.length === 0) await new Promise(setImmediate);
+  leave("background");
+  expect(state().attempts.left).toBe(4);
+  expect(JSON.parse(mockFiles.get("vault-u1")!).attempts.left).toBe(4);
 });
 
 test("a password changed on another device does not take an attempt", async () => {
@@ -123,6 +133,7 @@ describe("a face", () => {
     vault.lockVault("button");
     later(1);
     expect(await vault.unlockWithFace()).toBe("password");
+    expect(mockFace.saved).toBeNull();
     expect(state().face).toEqual({ canUse: true, isOn: true, isReady: false });
     await vault.unlockVault(PASSWORD);
     await new Promise(setImmediate);
@@ -159,6 +170,17 @@ describe("a face", () => {
     await turnOn();
     vault.turnOffFace();
     expect(mockFace.saved).toBeNull();
+  });
+
+  test("leaving the app during the question closes the vault", async () => {
+    await turnOn();
+    await vault.unlockVault(PASSWORD);
+    await new Promise(setImmediate);
+    const asking = vault.confirmWithFace();
+    leave("background");
+    leave("active");
+    expect(await asking).toBe(false);
+    expect(state().status).toBe("locked");
   });
 
   test("a cancelled question changes nothing", async () => {

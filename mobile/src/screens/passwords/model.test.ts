@@ -1,6 +1,8 @@
 import type { Entry, PasswordsData } from "@/features/passwords/model";
 
-import { categoryProblem, type Checks, clockLeft, issueGroups, summaryOf, warningOf, waitText } from "./model";
+import { waitText } from "~/vault/wait-text";
+
+import { categoryProblem, type Checks, clockLeft, issueGroups, summaryOf, warningOf } from "./model";
 
 const entry = (id: string, changed: string, more: Partial<Entry> = {}): Entry => ({ id, version: "v1", service: id, login: "", url: "", categoryId: "c1", password: null, note: null, changed, tfa: true, ...more });
 const data = (...entries: Entry[]) => ({ entries, today: "2026-12-25" }) as PasswordsData;

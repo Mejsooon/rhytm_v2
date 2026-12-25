@@ -24,7 +24,7 @@ import { useScreenPrivacy } from "~/vault/use-screen-privacy";
 import { checkPassword, confirmWithFace, decrypt, hasDraft, isUnlocked, lockVault, logAccess, readDraft, receiveVault, saveDraft, takeDraftLoss, touchVault, useVault } from "~/vault/vault";
 
 import { type CategoryDraft, categoryParts, type MoveDraft, moveDraft, moveParts } from "./category-sheets";
-import { editDraft, type EntryDraft, entryParts, type FreshDraft, freshDraft, freshParts, newDraft, removeParts } from "./entry-sheets";
+import { editDraft, type EntryDraft, entryParts, type FreshDraft, freshDraft, freshParts, newDraft, rebased, removeParts } from "./entry-sheets";
 import { Locked, Setup, Unsupported } from "./locked";
 import { masterPasswordParts } from "./master-password";
 import { type Checks, isFull } from "./model";
@@ -56,6 +56,8 @@ type Value = {
   // null: refused, or it cannot be read
   readPassword: (entry: Entry) => Promise<string | null>;
   readNote: (entry: Entry) => Promise<string | null>;
+  // After a refused save: the open form goes on from the newest entry
+  catchUp: () => Promise<void>;
   openNew: (tab: string | null) => void;
   openEdit: (entry: Entry) => void;
   openFresh: (entry: Entry) => void;
@@ -86,14 +88,20 @@ export function useVaultMessages() {
 export function PasswordsProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { data: loaded, loadedAt, hasFailed, refresh } = useScreen("passwords");
-  const { status } = useVault();
+  const { status, generation } = useVault();
   useScreenPrivacy();
   useVaultMessages();
   useEffect(() => {
     if (loaded) void receiveVault(loaded.vault, loadedAt);
   }, [loaded, loadedAt]);
+  // The vault was made anew, and its entries are no longer those from before
+  const isOther = loaded !== null && loaded !== undefined && status === "unlocked" && loaded.vault.vault?.generation !== generation;
+  const askAgain = useLatest(refresh);
+  useEffect(() => {
+    if (isOther) void askAgain()();
+  }, [isOther, loadedAt, askAgain]);
 
-  if (loaded && status === "unlocked")
+  if (loaded && status === "unlocked" && !isOther)
     return (
       <View style={styles.fill} onTouchStart={touchVault}>
         <Content loaded={loaded} refresh={refresh}>
@@ -105,8 +113,8 @@ export function PasswordsProvider({ children }: { children: React.ReactNode }) {
     <Place title="Hasła" left={<BackPill label="Moduły" accessibilityLabel="Wróć do modułów" onPress={() => router.dismissTo("/moduly")} />}>
       {status === "unsupported" ? (
         <Unsupported />
-      ) : !loaded || status === "loading" ? (
-        hasFailed && !loaded ? (
+      ) : !loaded || status === "loading" || isOther ? (
+        hasFailed ? (
           <Failed what="haseł" onRetry={() => void refresh()} />
         ) : (
           <Txt color={colors.secondary}>Wczytuję hasła.</Txt>
@@ -114,7 +122,7 @@ export function PasswordsProvider({ children }: { children: React.ReactNode }) {
       ) : status === "none" ? (
         <Setup />
       ) : (
-        <Locked data={loaded.data} />
+        <Locked data={loaded.data} onReset={() => void refresh()} />
       )}
     </Place>
   );
@@ -162,11 +170,39 @@ function Content({ loaded: { data, plan }, refresh, children }: { loaded: PhoneP
   }, [isOpen, sheet]);
 
   const latestData = useLatest(data);
+  const decryptEntry = async (entry: Entry): Promise<EntryDraft["stored"]> => {
+    const plain = async (secret: Entry["password"]) => (secret === null ? "" : secret === "broken" ? null : decrypt(secret));
+    const [password, note] = await Promise.all([plain(entry.password), plain(entry.note)]);
+    return { password, note };
+  };
+  // What both forms need when their entry has changed elsewhere
+  const newerFor = async (entry: Entry | null) => {
+    const now = entry && latestData().entries.find(({ id }) => id === entry.id);
+    if (!now || now.version === entry.version) return null;
+    const stored = await decryptEntry(now);
+    return isUnlocked() ? { entry: now, stored } : null;
+  };
+  type Newer = NonNullable<Awaited<ReturnType<typeof newerFor>>>;
+  const moveOn = <Any extends Extract<NewSheet, { name: "entry" | "fresh" }>>(form: Any, { entry, stored }: Newer): Any => ({ ...form, draft: form.name === "entry" ? rebased(form.draft, entry, stored) : { ...form.draft, entry } });
+  const CHANGED = "Ten wpis zmienił się w międzyczasie. Sprawdź go i zapisz jeszcze raz.";
+  const catchUp = async () => {
+    if (!sheet || !isUnsaved(sheet)) return;
+    const { id } = sheet;
+    const newer = await newerFor(sheet.draft.entry);
+    if (!newer) return;
+    setSheet((now) => (now?.id === id && isUnsaved(now) ? moveOn(now, newer) : now));
+    toast(CHANGED);
+  };
   // The form from before a lock
   const restore = async () => {
     const text = await readDraft();
     if (!text) return;
     const { name, draft } = JSON.parse(text) as { name: "entry"; draft: EntryDraft } | { name: "fresh"; draft: FreshDraft };
+    const newer = await newerFor(draft.entry);
+    if (newer) {
+      toast(CHANGED);
+      return show(moveOn({ name, draft } as Extract<NewSheet, { name: "entry" | "fresh" }>, newer));
+    }
     const isThere = !draft.entry || latestData().entries.some(({ id }) => id === draft.entry?.id);
     if (name === "fresh") return isThere ? show({ name, draft }) : void saveDraft(null);
     if (!isThere) toast("Tego wpisu nie ma już w sejfie. Zapis doda nowy.");
@@ -228,13 +264,13 @@ function Content({ loaded: { data, plan }, refresh, children }: { loaded: PhoneP
     },
     readPassword,
     readNote: (entry) => read(entry.note),
+    catchUp,
     openNew: (tab) => open(() => show(isFull(latestData(), plan) ? { name: "limit" } : { name: "entry", draft: newDraft(latestData(), tab) })),
     openEdit: (entry) =>
       withFresh(entry, async (now) => {
         if (!(await confirmReveal())) return;
-        const plain = async (secret: Entry["password"]) => (secret === null ? "" : secret === "broken" ? null : decrypt(secret));
-        const [password, note] = await Promise.all([plain(now.password), plain(now.note)]);
-        if (isUnlocked()) show({ name: "entry", draft: editDraft(now, { password, note }) });
+        const stored = await decryptEntry(now);
+        if (isUnlocked()) show({ name: "entry", draft: editDraft(now, stored) });
       }),
     openFresh: (entry) => withFresh(entry, (now) => show({ name: "fresh", draft: freshDraft(now) })),
     openRemove: (entry, onRemoved) => withFresh(entry, (now) => show({ name: "remove", entry: now, onRemoved })),

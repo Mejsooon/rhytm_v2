@@ -266,7 +266,11 @@ export async function startSession(): Promise<void> {
   const read = await Promise.all([storage.getItem(SESSION), storage.getItem(ACCOUNT)]).catch(() => null);
   if (!read) return set({ status: "unknown" });
   const [session, saved] = read;
-  if (!session) return set({ status: "out" });
+  if (!session) {
+    // An iPhone keeps its keychain after the app was removed
+    void forgetFaceKey();
+    return set({ status: "out" });
+  }
   if (saved) set({ status: "in", greeting: null, ...(JSON.parse(saved) as Known) });
   await refreshAccount();
 }

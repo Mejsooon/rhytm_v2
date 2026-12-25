@@ -23,6 +23,8 @@ import { SAVE_ERROR, useSend } from "~/data/use-send";
 import { prepareExport, shareExport } from "~/screens/account/export";
 import { Failed } from "~/screens/habits/provider";
 import { colors, fonts } from "~/theme";
+import { useOnLeave } from "~/utils/use-on-leave";
+import { touchVault } from "~/vault/vault";
 
 import { agoText, dayText, emailProblem, monthText, sizeText } from "./model";
 import { Page, useSettings } from "./provider";
@@ -245,6 +247,7 @@ const MASTER_LABELS = ["", "średnie", "średnie", "mocne", "bardzo mocne"];
 export function PasswordForm({ isMaster, scoreOf, onSave }: { isMaster?: boolean; scoreOf: (password: string) => 0 | 1 | 2 | 3 | 4; onSave: (input: Passwords) => Promise<string | null> }) {
   const min = isMaster ? MASTER_MIN_LENGTH : PASSWORD_MIN_LENGTH;
   const [input, setInput] = useState<Passwords>({ current: "", next: "", repeat: "" });
+  useOnLeave(() => isMaster && setInput({ current: "", next: "", repeat: "" }));
   const [isShown, setShown] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -261,6 +264,7 @@ export function PasswordForm({ isMaster, scoreOf, onSave }: { isMaster?: boolean
       value={input[key]}
       onChangeText={(text) => {
         setError(null);
+        touchVault();
         setInput({ ...input, [key]: text });
       }}
       secureTextEntry={!isShown}

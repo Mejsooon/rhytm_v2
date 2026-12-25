@@ -13,8 +13,9 @@ import { nameOf, passwordsText } from "./model";
 
 type Values = Parameters<PhoneFunctions["updatePassword"]>[1];
 
-// What a save sends and what "Cofnij" brings back. Only ciphertexts leave here, because the messages with "Ponów" and
-// "Cofnij" stay on the screen after a lock.
+// What a save sends and what "Cofnij" brings back. Only ciphertexts leave here, because the message with "Cofnij" stays
+// on the screen after a lock. For the same reason the forms save without "Ponów", which would also bring back what was
+// typed before a later change.
 async function changesOf(draft: EntryDraft, { fields, categories, defaultCategoryId, timezone }: PasswordsData): Promise<{ values: Values; previous: Values; isNewPassword: boolean }> {
   const { entry, stored } = draft;
   const values: Values = {};
@@ -76,21 +77,29 @@ export function usePasswordActions(data: PasswordsData, refresh: () => Promise<v
           if (isNewPassword) logAccess(entry.id, "changed");
           toast(text, () => undoing(() => run("updatePassword", entry.id, previous, { expected: updatedAt, strict: true })));
         },
-        { onFresh: onSaved },
+        { noRetry: true, onFresh: onSaved },
       ),
     );
 
-  const locked = () => toast("Nie zapisano. Sejf musi być odblokowany.");
+  const locked = () => {
+    toast("Nie zapisano. Sejf musi być odblokowany.");
+    return false;
+  };
 
   return {
     whenFresh,
-    save: async (draft: EntryDraft, onSaved: () => void) => {
+    // Both forms: whether it was saved
+    save: async (draft: EntryDraft, onSaved: () => void): Promise<boolean> => {
       const { entry } = draft;
       const changes = await changesOf(draft, data).catch(() => null);
       if (!changes) return locked();
       const name = nameOf({ service: draft.service });
-      if (entry) return Object.keys(changes.values).length === 0 ? onSaved() : void (await update(entry, changes, `Zapisano: ${name}`, onSaved));
-      await settle(
+      if (entry && Object.keys(changes.values).length === 0) {
+        onSaved();
+        return true;
+      }
+      if (entry) return update(entry, changes, `Zapisano: ${name}`, onSaved);
+      return settle(
         submit(
           () => run("addPassword", data.blockId, changes.values, { strict: true }),
           ({ row }) => {
@@ -98,17 +107,17 @@ export function usePasswordActions(data: PasswordsData, refresh: () => Promise<v
             const { id, updatedAt } = row;
             toast(`Dodano: ${name}`, updatedAt ? () => undoing(() => run("deletePassword", id, updatedAt)) : undefined);
           },
-          { once: true, onFresh: onSaved },
+          { once: true, noRetry: true, onFresh: onSaved },
         ),
       );
     },
-    savePassword: async (entry: Entry, password: string, onSaved: () => void) => {
+    savePassword: async (entry: Entry, password: string, onSaved: () => void): Promise<boolean> => {
       const { fields, timezone } = data;
       const secret = await encrypt(password).catch(() => null);
       if (!secret) return locked();
       const values = { [fields.password]: secret, [fields.changed]: todayIso(timezone) };
       const previous = entry.password === "broken" ? {} : { [fields.password]: entry.password, [fields.changed]: entry.changed };
-      await update(entry, { values, previous, isNewPassword: true }, `Nowe hasło zapisane: ${nameOf(entry)}`, onSaved);
+      return update(entry, { values, previous, isNewPassword: true }, `Nowe hasło zapisane: ${nameOf(entry)}`, onSaved);
     },
     remove: (entry: Entry, onRemoved: () => void) =>
       settle(

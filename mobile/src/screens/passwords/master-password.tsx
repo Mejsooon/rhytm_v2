@@ -10,10 +10,12 @@ import { Txt } from "~/components/text";
 import { Toggle } from "~/components/toggle";
 import { Confirm } from "~/screens/settings/sheets";
 import { colors, fonts } from "~/theme";
-import { resetVault, useVault, type VaultResult } from "~/vault/vault";
+import { useOnLeave } from "~/utils/use-on-leave";
+import { resetVault, touchVault, useVault, type VaultResult } from "~/vault/vault";
+import { waitText } from "~/vault/wait-text";
 
 import { ErrorText, SECRET_INPUT } from "./look";
-import { passwordsText, waitText } from "./model";
+import { passwordsText } from "./model";
 
 // How long the five minutes after too many wrong passwords still last, or 0
 export function useWait(): number {
@@ -37,6 +39,8 @@ export function MasterPasswordForm({ label, onSubmit, children }: { label: strin
   const [isShown, setShown] = useState(false);
   const [error, setError] = useState("");
   const [isBusy, setBusy] = useState(false);
+  // Whoever opens the app next must not find it here
+  useOnLeave(() => setPassword(""));
   const isHere = useRef(true);
   useEffect(() => {
     isHere.current = true;
@@ -64,6 +68,7 @@ export function MasterPasswordForm({ label, onSubmit, children }: { label: strin
         secureTextEntry={!isShown}
         value={password}
         onChangeText={(text) => {
+          touchVault();
           setPassword(text);
           setError("");
         }}

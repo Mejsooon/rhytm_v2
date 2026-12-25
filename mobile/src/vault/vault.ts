@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import { withEvent, type AccessEvent } from "@/features/passwords/access-log";
 import { afterFailure, attemptsAt, type Attempts } from "@/features/vault/attempts";
@@ -11,10 +11,12 @@ import { MASTER_MIN_STRENGTH, masterPasswordStrength } from "@/features/vault/st
 
 import { accountOwner, currentAccount, onAccount, run } from "~/auth/session";
 import { storage } from "~/auth/storage";
+import { markChanged } from "~/data/freshness";
 import { isOnline } from "~/data/network";
 
 import { canUseFace, forgetFaceKey, readFaceKey, saveFaceKey } from "./face-key";
 import { turnOnCrypto } from "./turn-on-crypto";
+import { waitText } from "./wait-text";
 
 // After this long the master password is asked for again, so that it is not forgotten
 export const FACE_MS = 14 * 24 * 60 * 60 * 1000;
@@ -37,6 +39,8 @@ export type VaultState = {
   settings: VaultSettings;
   attempts: Attempts;
   updatedAt: string | null;
+  // Of the vault known now: a copy of the passwords from another one cannot be read with its key
+  generation: number | null;
   // `isReady`: a face opens the vault now. It may be on and not ready, until the master password is typed again.
   face: { canUse: boolean; isOn: boolean; isReady: boolean };
   log: string | null;
@@ -61,10 +65,15 @@ const isFaceReady = () => {
   const { face } = local;
   const vault = known?.response.vault;
   if (!face?.isOn || face.savedAt === null || !vault || face.generation !== vault.generation || face.updatedAt !== vault.updated_at) return false;
-  const age = Date.now() - face.savedAt;
-  // A clock moved back does not make it last longer
-  return age >= 0 && age < FACE_MS && canUseFace();
+  return !isFaceOld() && canUseFace();
 };
+// A clock moved back does not make it last longer
+function isFaceOld(): boolean {
+  const savedAt = local.face?.savedAt;
+  if (!savedAt) return false;
+  const age = Date.now() - savedAt;
+  return age < 0 || age >= FACE_MS;
+}
 
 function describe(): VaultState {
   const response = known?.response;
@@ -73,6 +82,7 @@ function describe(): VaultState {
     settings: response?.settings ?? DEFAULT_VAULT_SETTINGS,
     attempts: attemptsAt(local.attempts, Date.now()),
     updatedAt: response?.vault?.updated_at ?? null,
+    generation: response?.vault?.generation ?? null,
     face: { canUse: canUseFace(), isOn: local.face?.isOn ?? false, isReady: isFaceReady() },
     log: local.log,
     lockedBy,
@@ -176,7 +186,7 @@ export async function receiveVault(response: VaultResponse, at: number): Promise
     lockVault("changed");
   }
   const { face } = local;
-  if (face?.savedAt && (face.generation !== response.vault?.generation || face.updatedAt !== response.vault.updated_at)) forgetFace();
+  if (face?.savedAt && (isFaceOld() || face.generation !== response.vault?.generation || face.updatedAt !== response.vault.updated_at)) forgetFace();
   // A shorter time chosen elsewhere counts at once
   if (key) deadline = Math.min(deadline, Date.now() + lockMs());
   publish();
@@ -196,8 +206,10 @@ function setVault(vault: VaultResponse["vault"]) {
   if (known) known = { response: { ...known.response, vault }, at: Date.now() };
 }
 
-// One attempt with the master password. A failure counts after a check against what the server has now, because the
-// password may have been changed on another device. Without the internet it counts too.
+const tooMany = (until: number): Failure => ({ ok: false, reason: "blocked", message: `Za dużo prób. Spróbuj ponownie za ${waitText(until - Date.now())}.` });
+
+// One attempt with the master password. A failure is taken back when the password was changed on another device and it
+// fits what the server has now. Without the internet it counts too.
 async function tryPassword<Result>(attempt: (material: VaultMaterial) => Promise<Result | null>): Promise<{ ok: true; result: Result } | Failure> {
   const from = epoch;
   const isGood = () => vaultMaterialSchema.safeParse(vaultNow()).success;
@@ -209,10 +221,12 @@ async function tryPassword<Result>(attempt: (material: VaultMaterial) => Promise
     const { until, left } = attemptsAt(local.attempts, Date.now());
     // Shortened after the clock was moved back: saved, or every look would push its end further
     if (until !== null && until !== local.attempts?.until) keep({ attempts: { until, left } });
-    if (until !== null) return { ok: false, reason: "blocked", message: "Za dużo prób" };
+    if (until !== null) return tooMany(until);
 
     let result = await attempt(material);
     if (from !== epoch) return { ok: false, message: LOCKED };
+    // Counted before asking the server: leaving the app during that wait must not give the attempt back
+    if (result === null) keep({ attempts: afterFailure(attemptsAt(local.attempts, Date.now()), Date.now()) });
     if (result === null && isOnline() && (await refreshVault())) {
       const fresh = vaultNow();
       if (from !== epoch || !fresh || !isGood()) return { ok: false, message: LOCKED };
@@ -223,8 +237,8 @@ async function tryPassword<Result>(attempt: (material: VaultMaterial) => Promise
     }
     if (from !== epoch || material.generation !== vaultNow()?.generation) return { ok: false, message: LOCKED };
     if (result === null) {
-      const attempts = afterFailure(attemptsAt(local.attempts, Date.now()), Date.now());
-      keep({ attempts });
+      const attempts = attemptsAt(local.attempts, Date.now());
+      if (attempts.until !== null) return tooMany(attempts.until);
       return { ok: false, reason: "wrong", message: `To nie to hasło. ${attempts.left === 1 ? "Została 1 próba" : `Zostały ${attempts.left} próby`}.` };
     }
     if (local.attempts) keep({ attempts: null });
@@ -244,7 +258,8 @@ async function saveFace(raw: ArrayBuffer): Promise<boolean> {
   const userId = owner;
   if (!vault || !userId) return false;
   const face = { generation: vault.generation, updatedAt: vault.updated_at, savedAt: Date.now() };
-  const isSaved = await saveFaceKey(JSON.stringify({ ...face, userId, key: toText(raw) } satisfies SavedKey));
+  // Android asks for the finger here too
+  const isSaved = await whileAsking(() => saveFaceKey(JSON.stringify({ ...face, userId, key: toText(raw) } satisfies SavedKey)));
   // Signed out, or changed while the phone was saving
   if (owner !== userId || vaultNow()?.updated_at !== face.updatedAt || vaultNow()?.generation !== face.generation) {
     void forgetFaceKey();
@@ -271,19 +286,41 @@ export async function unlockVault(password: string): Promise<VaultResult> {
   return { ok: true };
 }
 
+// On Android the question itself may put the app in the background for a moment, on an iPhone only leaving it does
+const MOMENT_MS = 1000;
 let isAskingFace = false;
-async function askFace() {
+let wasLeftAsking = false;
+let askedUntil = 0;
+async function whileAsking<Result>(question: () => Promise<Result>): Promise<Result> {
   isAskingFace = true;
-  const saved = await readFaceKey().finally(() => (isAskingFace = false));
-  // The app was left during the question
-  if (AppState.currentState === "background") lockVault("left");
-  return saved;
+  wasLeftAsking = false;
+  try {
+    return await question();
+  } finally {
+    isAskingFace = false;
+    askedUntil = Date.now();
+    if (wasLeftAsking && Platform.OS !== "android") {
+      wasLeftAsking = false;
+      lockVault("left");
+    } else if (wasLeftAsking) setTimeout(() => AppState.currentState === "background" && !isAskingFace && lockVault("left"), MOMENT_MS);
+  }
+}
+function onAppState(next: string) {
+  if (next === "background" && isAskingFace) wasLeftAsking = true;
+  else if (next === "background") lockVault("left");
+  if (next !== "active") return;
+  if (wasLeftAsking && !isAskingFace) {
+    wasLeftAsking = false;
+    // The timer above stood still while the app was away
+    if (Date.now() - askedUntil > MOMENT_MS) return lockVault("left");
+  }
+  if (key) checkTime();
 }
 
 // Before showing a password: whoever unlocked with a face may also confirm with it
 export async function confirmWithFace(): Promise<boolean> {
   if (isAskingFace || !key || !isFaceReady()) return false;
-  const saved = await askFace();
+  const saved = await whileAsking(readFaceKey);
   return typeof saved === "object" && isUnlocked();
 }
 
@@ -291,11 +328,12 @@ export async function confirmWithFace(): Promise<boolean> {
 export async function unlockWithFace(): Promise<"ok" | "cancelled" | "password"> {
   if (isAskingFace) return "cancelled";
   if (!isFaceReady()) {
+    if (isFaceOld()) forgetFace();
     publish();
     return "password";
   }
   const from = epoch;
-  const saved = await askFace();
+  const saved = await whileAsking(readFaceKey);
   if (saved === "cancelled" || from !== epoch) return "cancelled";
   const vault = vaultNow();
   try {
@@ -327,6 +365,7 @@ export async function setUpVault(password: string, withFace: boolean): Promise<V
     if (from !== epoch) return { ok: false, message: LOCKED };
     if (answer.ok && "result" in answer && answer.result.ok) {
       const now = new Date().toISOString();
+      markChanged();
       setVault({ ...material, generation: answer.result.generation, created_at: now, updated_at: now });
       open(created);
       // The times of the server, which a change of the password compares
@@ -397,6 +436,7 @@ export async function resetVault(): Promise<VaultResult> {
     return { ok: false, message: LOST };
   }
   if (!answer.result.ok) return { ok: false, message: answer.result.message };
+  markChanged();
   void forgetFaceKey();
   draft = null;
   lockVault("changed");
@@ -475,11 +515,7 @@ export function watchVault(): () => void {
     leaveAccount();
     publish();
   });
-  // The question about a face makes the app "inactive" on an iPhone and may put it in the background on Android
-  const app = AppState.addEventListener("change", (next) => {
-    if (next === "background" && !isAskingFace) lockVault("left");
-    if (next === "active" && key) checkTime();
-  });
+  const app = AppState.addEventListener("change", onAppState);
   return () => {
     stop();
     app.remove();

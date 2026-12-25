@@ -8,7 +8,7 @@ import { createVaultMaterial, decryptSecret, encryptSecret, isSecretValue } from
 
 import { ToastProvider } from "~/components/toast";
 import { VaultSettingsScreen } from "~/screens/settings/vault";
-import { lockVault, receiveVault } from "~/vault/vault";
+import { lockVault, logAccess, receiveVault } from "~/vault/vault";
 
 import { CategoriesScreen } from "./categories";
 import { EntryScreen } from "./entry";
@@ -39,6 +39,8 @@ jest.mock("~/vault/use-screen-privacy", () => ({ useScreenPrivacy: () => {} }));
 let sample: PhonePasswords;
 let key: CryptoKey;
 // Encryption takes a moment even here
+// Makes the screens draw again
+const drawAgain = () => logAccess("other", "revealed");
 const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 20)));
 const calls = (name: string) => mockRun.mock.calls.filter(([called]) => called === name).map(([, ...args]) => args);
 type Role = "button" | "radio" | "switch";
@@ -63,7 +65,7 @@ const open = async (body: React.ReactNode, params?: object) => {
   await show(<PasswordsProvider>{body}</PasswordsProvider>, params);
   await type("Hasło główne", MASTER);
   await press("Odblokuj sejf");
-  await waitFor(() => expect(screen.queryByText("Odblokuj sejf")).toBeNull());
+  await waitFor(() => expect(screen.queryByLabelText("Hasło główne")).toBeNull());
 };
 
 beforeAll(async () => {
@@ -107,6 +109,13 @@ it("shows no entry before the vault is open and after it is locked", async () =>
   expect(screen.getByText("Odblokuj sejf")).toBeTruthy();
 });
 
+it("asks for the entries again when the vault was made anew", async () => {
+  await receiveVault({ ...mockData.vault, vault: { ...mockData.vault.vault!, generation: 2 } }, mockLoadedAt + 1);
+  await open(<PasswordsScreen />);
+  expect(screen.queryByText("Alfa")).toBeNull();
+  expect(mockRefresh).toHaveBeenCalled();
+});
+
 it("sends a new entry encrypted", async () => {
   await open(<PasswordsScreen />);
   await press("Dodaj hasło");
@@ -133,6 +142,23 @@ it("saves only what was changed, and takes it back with what was there", async (
   expect(calls("updatePassword")).toEqual([["e1", { "f-login": "ola" }, { expected: "v1", strict: true }]]);
   await press("Cofnij");
   expect(calls("updatePassword")[1]).toEqual(["e1", { "f-login": "adam" }, { expected: "v2", strict: true }]);
+});
+
+it("goes on from the newest entry after someone else changed it", async () => {
+  await open(<EntryScreen />, { id: "e1" });
+  await press("Edytuj");
+  await type("Login", "ola");
+  mockRun.mockImplementation(async () => ({ ok: true, result: { ok: false, message: "Zmienione gdzie indziej.", code: "conflict" } }));
+  mockRefresh.mockImplementationOnce(async () => {
+    const [first, ...rest] = mockData.data.entries;
+    mockData = { ...mockData, data: { ...mockData.data, entries: [{ ...first, version: "v7", service: "Alfa 2" }, ...rest] } };
+    // What a new copy does in the app
+    await act(async () => drawAgain());
+  });
+  await press("Zapisz zmiany");
+  await waitFor(() => expect(screen.getByDisplayValue("Alfa 2")).toBeTruthy());
+  await press("Zapisz zmiany");
+  expect(calls("updatePassword")[1]).toEqual(["e1", { "f-login": "ola" }, { expected: "v7", strict: true }]);
 });
 
 it("takes back a new password as the ciphertext it had", async () => {

@@ -17,12 +17,13 @@ import { useNetworkNotice } from "~/data/network";
 import { useSheet } from "~/screens/settings/sheets";
 import { colors, fonts } from "~/theme";
 import { motion } from "~/utils/motion";
+import { useOnLeave } from "~/utils/use-on-leave";
 import { setUpVault, unlockVault, unlockWithFace, useVault } from "~/vault/vault";
 
 import { Bars, BigCard, ErrorText, FACE, SECRET_INPUT } from "./look";
 import { MasterPasswordForm, resetParts, useWait, waitNote } from "./master-password";
 
-export function Locked({ data }: { data: Pick<PasswordsData, "entries"> }) {
+export function Locked({ data, onReset }: { data: Pick<PasswordsData, "entries">; onReset: () => void }) {
   const toast = useToast();
   const { face } = useVault();
   const isOffline = useNetworkNotice() === "offline";
@@ -69,6 +70,7 @@ export function Locked({ data }: { data: Pick<PasswordsData, "entries"> }) {
         onDone: () => {
           close();
           toast("Sejf zresetowany");
+          onReset();
         },
         onFailed: toast,
       }),
@@ -128,6 +130,10 @@ export function Setup() {
   const { face } = useVault();
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
+  useOnLeave(() => {
+    setPassword("");
+    setAgain("");
+  });
   const [isShown, setShown] = useState(false);
   const [withFace, setWithFace] = useState(true);
   const [isSure, setSure] = useState(false);

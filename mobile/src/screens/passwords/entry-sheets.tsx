@@ -16,7 +16,7 @@ import { Toggle } from "~/components/toggle";
 import { Form, TextArea } from "~/screens/learn/look";
 import { colors, fonts } from "~/theme";
 
-import { ErrorText, LineField, Plain, RoundIcon, SecretField, Slider, Strength } from "./look";
+import { ErrorText, LineField, Plain, RoundIcon, SECRET_INPUT, SecretField, Slider, Strength } from "./look";
 import { categoryProblem, sameAs } from "./model";
 import { usePasswords } from "./provider";
 
@@ -47,6 +47,15 @@ const FORM = { generator: GENERATOR, isGenerating: false, newCategory: null, isC
 export const newDraft = (data: PasswordsData, tab: string | null): EntryDraft => ({ ...FORM, entry: null, stored: { password: "", note: "" }, service: "", url: "", login: "", password: generatePassword(GENERATOR), note: "", categoryId: newEntryCategory(data, tab), tfa: false, isShown: true });
 export const editDraft = (entry: Entry, stored: EntryDraft["stored"]): EntryDraft => ({ ...FORM, entry, stored, service: entry.service, url: entry.url, login: entry.login, password: stored.password ?? "", note: stored.note ?? "", categoryId: entry.categoryId, tfa: entry.tfa, isShown: false });
 export const freshDraft = (entry: Entry): FreshDraft => ({ entry, password: generatePassword(GENERATOR), generator: GENERATOR });
+
+// The entry changed elsewhere while its form was open: what was not touched here follows it
+export function rebased(draft: EntryDraft, entry: Entry, stored: EntryDraft["stored"]): EntryDraft {
+  const before = draft.entry;
+  if (!before) return draft;
+  const pick = <Value,>(typed: Value, old: Value, now: Value) => (typed === old ? now : typed);
+  const pickSecret = (key: "password" | "note") => (draft[key] === (draft.stored[key] ?? "") ? (stored[key] ?? "") : draft[key]);
+  return { ...draft, entry, stored, service: pick(draft.service, before.service, entry.service), url: pick(draft.url, before.url, entry.url), login: pick(draft.login, before.login, entry.login), categoryId: pick(draft.categoryId, before.categoryId, entry.categoryId), tfa: pick(draft.tfa, before.tfa, entry.tfa), password: pickSecret("password"), note: pickSecret("note") };
+}
 
 // What is still missing, or "". What was empty before may stay so.
 export function entryProblem({ entry, stored, service, login, password }: EntryDraft): string {
@@ -104,7 +113,8 @@ function useSame(password: string, exceptId: string | null): string {
 type EntryProps = { draft: EntryDraft; change: (next: Partial<EntryDraft>) => void; close: () => void };
 export const entryParts = (props: EntryProps): SheetParts => (props.draft.entry ? { title: "Edytuj", isTall: "fit", body: <EntryForm {...props} /> } : { title: "Nowe hasło", subtitle: "Zaszyfrujemy je na tym telefonie.", isTall: "fit", body: <EntryForm {...props} /> });
 function EntryForm({ draft, change, close }: EntryProps) {
-  const { data, actions } = usePasswords();
+  const { data, actions, catchUp } = usePasswords();
+  const save = async () => (await actions.save(draft, close)) || catchUp();
   const same = useSame(draft.password, draft.entry?.id ?? null);
   const draw = (generator: GeneratorOptions) => change({ generator, password: generatePassword(generator), isShown: true });
   const { newCategory } = draft;
@@ -115,7 +125,7 @@ function EntryForm({ draft, change, close }: EntryProps) {
     void actions.addCategory(newCategory.trim(), (categoryId) => change({ categoryId, newCategory: null, isCategoryTried: false }));
   };
   return (
-    <Form problem={entryProblem(draft)} label={draft.entry ? "Zapisz zmiany" : "Dodaj do sejfu"} onSave={() => void actions.save(draft, close)}>
+    <Form problem={entryProblem(draft)} label={draft.entry ? "Zapisz zmiany" : "Dodaj do sejfu"} onSave={() => void save()}>
       <CardList>
         <LineField label="Serwis" placeholder="Serwis, np. Notion" value={draft.service} onChangeText={(service) => change({ service })} />
         <LineField label="Adres strony" placeholder="Adres strony" inputMode="url" autoCapitalize="none" value={draft.url} onChangeText={(url) => change({ url })} />
@@ -164,7 +174,7 @@ function EntryForm({ draft, change, close }: EntryProps) {
       <Card>
         <Toggle inCard label="Logowanie dwuetapowe" detail="włączone na stronie serwisu" isOn={draft.tfa} onChange={(tfa) => change({ tfa })} />
       </Card>
-      <TextArea label="Notatka" placeholder="Notatka, też szyfrowana" rows={2} value={draft.note} onChange={(note) => change({ note })} />
+      <TextArea label="Notatka" placeholder="Notatka, też szyfrowana" rows={2} {...SECRET_INPUT} autoCapitalize="sentences" value={draft.note} onChange={(note) => change({ note })} />
     </Form>
   );
 }
@@ -175,10 +185,11 @@ export const freshParts = (props: FreshProps): SheetParts => {
   return { title: entry.password && entry.password !== "broken" ? "Zmień hasło" : "Ustaw hasło", subtitle: `Najpierw zmień je na stronie ${entry.url.trim() || entry.service.trim() || "serwisu"}, potem zapisz tutaj.`, isTall: "fit", body: <FreshForm {...props} /> };
 };
 function FreshForm({ draft, change, close }: FreshProps) {
-  const { actions, copy } = usePasswords();
+  const { actions, copy, catchUp } = usePasswords();
+  const save = async () => (await actions.savePassword(draft.entry, draft.password, close)) || catchUp();
   const draw = (generator: GeneratorOptions) => change({ generator, password: generatePassword(generator) });
   return (
-    <Form problem="" label="Zapisz nowe hasło" onSave={() => void actions.savePassword(draft.entry, draft.password, close)}>
+    <Form problem="" label="Zapisz nowe hasło" onSave={() => void save()}>
       <Card style={styles.fresh}>
         <View style={styles.grow}>
           <Plain password={draft.password} />

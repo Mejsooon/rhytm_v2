@@ -96,7 +96,3 @@ export const clockLeft = (ms: number) => {
   const seconds = Math.ceil(ms / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
-export const waitText = (ms: number) => {
-  const minutes = Math.max(1, Math.ceil(ms / 60_000));
-  return minutes === 1 ? "minutę" : plPlural(minutes, "minutę", "minuty", "minut");
-};
