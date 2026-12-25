@@ -9,7 +9,8 @@ import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { dm } from "@/features/projects/model";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import { fmt, PANEL, ENTRANCE } from "./food-ui";
+import { PANEL, ENTRANCE } from "./food-ui";
+import { fmt } from "./format";
 import { dayTotals, entryValue, mealOf, weekDays, type EntryOp, type FoodData, type FoodIndex } from "./model";
 
 const BUTTON = "border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6]";

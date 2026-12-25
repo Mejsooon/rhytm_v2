@@ -13,7 +13,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { MENU, MENU_ITEM } from "@/features/projects/projects-table";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { fmt, MealTile } from "./food-ui";
+import { MealTile } from "./food-ui";
+import { fmt } from "./format";
 import { mealEntries, mealOf, MEALS, recipeMacro, type FoodData, type FoodIndex, type Meal, type Recipe } from "./model";
 import { buyText, shoppingRows } from "./shopping";
 
