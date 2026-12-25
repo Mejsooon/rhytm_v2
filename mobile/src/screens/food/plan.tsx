@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from "expo-router";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { useState } from "react";
@@ -29,7 +30,14 @@ const LOADED_DAYS = 31;
 export function PlanScreen() {
   const { data, index } = useFood();
   const { today, weekStart } = data;
-  const [date, setDate] = useState(() => addDays(today, 1));
+  const { week: linkedWeek, link } = useLocalSearchParams<{ week?: string; link?: string }>();
+  const linkedDate = () => weekDays(today, weekStart, Math.min(Number(linkedWeek) || 0, MAX_WEEKS_AHEAD))[0];
+  const [date, setDate] = useState(() => (Number(linkedWeek) ? linkedDate() : addDays(today, 1)));
+  const [openedLink, setOpenedLink] = useState(link);
+  if (openedLink !== link) {
+    setOpenedLink(link);
+    if (Number(linkedWeek)) setDate(linkedDate());
+  }
   const week = weekOf(date, data);
   const days = weekDays(today, weekStart, week);
   const go = (next: number) => setDate(next === 0 ? today : weekDays(today, weekStart, next)[0]);

@@ -2,8 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
-import { stopAnswer, rateAnswer, setConversationSources, openConversation, deleteConversation, forgetMemory, waitForData, setReturn, dropReturn, saveConsent, saveAddressForm, saveChangeModules, saveWebSearch, saveTalkSwitch, editMemory, forgetMemories, restoreMemories, deleteAllConversations, withdrawConsent } from "@/features/assistant/actions";
-import { applyChange, chooseChange, declineChange, redoChange, refreshChange, undoChange } from "@/features/assistant/changes/change-actions";
+import { stopAnswer, rateAnswer, setConversationSources, openConversation, deleteConversation, forgetMemory, waitForData, setReturn, dropReturn, answerReturn, postponeReturn, endReturn, saveConsent, saveAddressForm, saveChangeModules, saveWebSearch, saveTalkSwitch, editMemory, forgetMemories, restoreMemories, deleteAllConversations, withdrawConsent } from "@/features/assistant/actions";
+import { applyChange, applyFill, applyMenu, applyPlan, chooseChange, declineChange, redoChange, refreshChange, undoChange } from "@/features/assistant/changes/change-actions";
 import { changeOccurrence, createBlock, loadMoveBusy } from "@/features/calendar/actions";
 import { changeOccurrenceSchema, createBlockSchema, idSchema, isoDateSchema, taskTitleSchema } from "@/features/calendar/schemas";
 import { calendarPatchSchema } from "@/features/calendar/settings-schema";
@@ -451,6 +451,9 @@ export const PHONE_FUNCTIONS: PhoneList = {
   waitForData: pageAction([actionInput], waitForData),
   setReturn: pageAction([actionInput, actionInput], setReturn),
   dropReturn: pageAction([actionInput], dropReturn),
+  answerReturn: pageAction([actionInput], answerReturn),
+  postponeReturn: pageAction([actionInput], postponeReturn),
+  endReturn: pageAction([actionInput], endReturn),
   saveConsent: pageAction([actionInput, actionInput, actionInput, actionInput.optional(), actionInput.optional()], saveConsent),
   saveAddressForm: pageAction([actionInput], saveAddressForm),
   saveChangeModules: pageAction([actionInput, actionInput], saveChangeModules),
@@ -462,6 +465,9 @@ export const PHONE_FUNCTIONS: PhoneList = {
   deleteAllConversations: pageAction([], deleteAllConversations),
   withdrawConsent: pageAction([], withdrawConsent),
   applyChange: pageAction([actionInput], applyChange),
+  applyFill: pageAction([actionInput, actionInput], applyFill),
+  applyMenu: pageAction([actionInput, actionInput], applyMenu),
+  applyPlan: pageAction([actionInput, actionInput], applyPlan),
   chooseChange: pageAction([actionInput, actionInput], chooseChange),
   declineChange: pageAction([actionInput], declineChange),
   redoChange: pageAction([actionInput], redoChange),

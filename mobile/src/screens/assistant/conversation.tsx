@@ -5,6 +5,7 @@ import type { LucideIcon } from "lucide-react-native";
 import { useRef } from "react";
 import { ScrollView, type ScrollViewInstance, StyleSheet, View, type ViewInstance } from "react-native";
 
+import { isOldDraft } from "@/features/assistant/changes/draft-view";
 import { answerProblem, type ChatConversation, type ChatMessage } from "@/features/assistant/chat-core";
 import { dayTitle, localDate, minutesText } from "@/features/assistant/chat-texts";
 import type { ChatClock } from "@/features/assistant/conversation-groups";
@@ -83,6 +84,8 @@ export function Conversation({ conversation: { messages, changes, returns, memor
           <Answer
             message={message}
             cards={changes.filter((change) => change.messageId === message.id)}
+            isOldDraft={changes.some((change) => change.messageId === message.id && isOldDraft(change, changes))}
+            clock={clock}
             returns={returns.filter((r) => r.messageId === message.id)}
             memories={memories.filter((memory) => memory.messageId === message.id)}
             chat={chat}
@@ -138,7 +141,7 @@ function Question({ message, isEdited, onHold }: { message: ChatMessage; isEdite
           <Bubble text={message.text} isEdited={isEdited} />
         </View>
       </Press>
-      {message.voice !== undefined && <Label Icon={Mic}>{`Głosówka · ${minutesText(message.voice)}`}</Label>}
+      {message.voice !== undefined && <Label Icon={Mic}>{`Głosówka, ${minutesText(message.voice)}`}</Label>}
     </View>
   );
 }

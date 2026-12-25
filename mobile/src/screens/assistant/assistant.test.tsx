@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { AppState } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -23,6 +24,22 @@ let mockOnline: boolean;
 const mockRefresh = jest.fn(async () => {});
 const mockForgetScreen = jest.fn(async (..._args: unknown[]) => {});
 jest.mock("expo-clipboard", () => ({ setStringAsync: async () => true }));
+const mockStream = { hear: (_: object) => {}, stop: jest.fn(), release: jest.fn() };
+const mockPermission = jest.fn(async () => ({ granted: true }));
+jest.mock("expo-audio", () => ({
+  requestRecordingPermissionsAsync: () => mockPermission(),
+  AudioModule: {
+    AudioStream: class {
+      stop = mockStream.stop;
+      release = mockStream.release;
+      start = async () => {};
+      addListener(name: string, listener: (part: object) => void) {
+        if (name === "audioStreamBuffer") mockStream.hear = listener;
+        return { remove: () => {} };
+      }
+    },
+  },
+}));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "r1", CryptoDigestAlgorithm: { SHA256: "sha" }, digestStringAsync: async (_: string, text: string) => text }));
 jest.mock("expo-router", () => ({ useLocalSearchParams: () => mockParams, useRouter: () => mockRouter }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args), request: (...args: unknown[]) => mockRequest(...args), currentAccount: () => ({}), accountOwner: () => "u1" }));
@@ -31,7 +48,7 @@ jest.mock("~/auth/storage", () => {
   return { storage: { getItem: async (name: string) => values.get(name) ?? null, setItem: async (name: string, value: string) => void values.set(name, value), removeItem: async (name: string) => void values.delete(name), removeAll: async (prefix: string) => [...values.keys()].forEach((name) => name.startsWith(prefix) && values.delete(name)) } };
 });
 jest.mock("~/data/freshness", () => ({ markChanged: jest.fn() }));
-jest.mock("~/data/network", () => ({ isOnline: () => mockOnline, onNetwork: () => () => {}, useNetworkNotice: () => null }));
+jest.mock("~/data/network", () => ({ isOnline: () => mockOnline, onNetwork: () => () => {}, useNeedsInternet: () => (action: () => void) => action, useNetworkNotice: () => null }));
 jest.mock("~/data/screens", () => ({ forgetScreen: (...args: unknown[]) => mockForgetScreen(...args), useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
 
 const access: PhoneAssistant["access"] = {
@@ -293,4 +310,104 @@ test("consents and memory open in the settings, out of the assistant", async () 
   await press(/^Zgody i pamięć/);
   await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith("/moduly/ustawienia/asystent"));
   expect(mockRouter.dismissAll).toHaveBeenCalled();
+});
+
+const hear = (seconds: number) => act(async () => mockStream.hear({ data: new Float32Array(16_000 * seconds).fill(0.2).buffer, sampleRate: 16_000 }));
+const field = () => screen.getByLabelText("Wiadomość do asystenta");
+
+test("a voice message becomes text in the field, and goes out with its length", async () => {
+  await show();
+  await press("Nagraj głosówkę");
+  await hear(3);
+  mockRequest.mockResolvedValueOnce(reply({ text: "Przesuń bieg na piątek", seconds: 3, usd: 0.001 }));
+  await press("Gotowe, zamień na tekst");
+  const [path, sound] = mockRequest.mock.calls.at(-1)!;
+  expect(path).toBe("/api/rozmowy/glosowka");
+  expect(sound).toBeInstanceOf(Uint8Array);
+  expect(mockStream.release).toHaveBeenCalledTimes(1);
+  expect(field().props.value).toBe("Przesuń bieg na piątek");
+  await press("Wyślij");
+  expect(mockRequest.mock.calls.at(-1)![1]).toMatchObject({ text: "Przesuń bieg na piątek", voice: 3 });
+});
+
+test("a cancelled recording is not sent, and the microphone is let go", async () => {
+  await show();
+  await press("Nagraj głosówkę");
+  await hear(3);
+  await press("Anuluj nagranie");
+  expect(mockStream.release).toHaveBeenCalledTimes(1);
+  expect(questions()).toEqual([]);
+  expect(field()).toBeOnTheScreen();
+});
+
+test("leaving the app turns the microphone off at once and keeps what was said", async () => {
+  const listen = jest.spyOn(AppState, "addEventListener");
+  await show();
+  await press("Nagraj głosówkę");
+  await hear(3);
+  mockRequest.mockResolvedValueOnce(reply({ text: "Przesuń bieg", seconds: 3, usd: 0.001 }));
+  await act(async () => {
+    listen.mock.calls.forEach(([, listener]) => (listener as (state: string) => void)("background"));
+    expect(mockStream.release).toHaveBeenCalledTimes(1);
+  });
+  await settle();
+  expect(field().props.value).toBe("Przesuń bieg");
+});
+
+test("a recording that went silent by itself ends, and what was heard before becomes text", async () => {
+  await show();
+  await press("Nagraj głosówkę");
+  await hear(3);
+  mockRequest.mockResolvedValueOnce(reply({ text: "Przesuń bieg", seconds: 3, usd: 0.001 }));
+  await settle(3000);
+  expect(mockStream.release).toHaveBeenCalledTimes(1);
+  expect(field().props.value).toBe("Przesuń bieg");
+});
+
+test("without a consent for the microphone there is a way to the settings of the phone", async () => {
+  mockPermission.mockResolvedValueOnce({ granted: false });
+  await show();
+  await press("Nagraj głosówkę");
+  expect(screen.getByRole("button", { name: "Otwórz ustawienia" })).toBeOnTheScreen();
+});
+
+const slot = (date: string, startMin: number) => ({ date, startMin, durationMin: 90 });
+const week: ChangeView = {
+  ...change,
+  card: { type: "change", modules: ["calendar"], title: "Plan dodany", openTitle: "Plan", rows: [], link: { href: "/kalendarz", label: "Pokaż w Kalendarzu" } },
+  plan: { picks: null, card: { kind: "week", days: ["2026-11-23", "2026-11-24"], fixed: [60, 0], items: [{ name: "Nauka", detail: "", slots: [slot("2026-11-23", 630), slot("2026-11-24", 900)] }, { name: "Kod", detail: "", slots: [slot("2026-11-24", 540)] }] } },
+};
+const showCards = (...changes: ChangeView[]) => {
+  mockRequest.mockImplementation(async (path: string) => reply(path.endsWith(C1) ? { conversation: { ...conversation, changes }, usage: assistant().usage } : assistant()));
+  return show({ conversation: C1 });
+};
+
+test("a made week is saved with what was swapped and left out", async () => {
+  await showCards(week);
+  await press("Zamień: Nauka");
+  expect(screen.getByRole("checkbox", { name: "Nauka, 15:00–16:30" })).toBeChecked();
+  await fireEvent.press(screen.getByRole("checkbox", { name: /^Kod/ }));
+  const picks = { off: [1], swaps: { 0: 1 } };
+  mockRun.mockResolvedValue({ ok: true, result: { ok: true, change: { ...week, state: "applied", appliedAt: "2026-11-17T15:20:00Z", canUndo: true, plan: { ...week.plan, picks } } } });
+  await press("Dodaj 1 blok");
+  expect(mockRun).toHaveBeenCalledWith("applyPlan", "c1", picks);
+  expect(screen.getByRole("button", { name: "Cofnij wszystko" })).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Zamień: Nauka" })).toBeNull();
+});
+
+test("missing values are saved only where one was given", async () => {
+  const gaps: ChangeView = { ...change, card: { type: "fill", gap: "blocks", modules: ["calendar"], title: "Bloki bez decyzji", total: 2, rows: [{ label: "Bieg", detail: "" }, { label: "Nauka", detail: "" }] } };
+  await showCards(gaps);
+  mockRun.mockResolvedValue({ ok: true, result: { ok: true, change: { ...gaps, state: "applied", appliedAt: "2026-11-17T15:20:00Z", canUndo: true } } });
+  expect(screen.getByRole("button", { name: "Zapisz (0)" })).toBeDisabled();
+  await fireEvent.press(screen.getAllByRole("radio", { name: "Częściowo" })[1]);
+  await press("Zapisz (1)");
+  expect(mockRun).toHaveBeenCalledWith("applyFill", "c1", [{ row: 1, value: "partial" }]);
+});
+
+test("a made plan starts from its ready question", async () => {
+  await show();
+  await press(/^Dodaj dane/);
+  await press(/^Tydzień/);
+  expect(questions()).toEqual([expect.objectContaining({ kind: "new", sources: ["calendar"] })]);
 });

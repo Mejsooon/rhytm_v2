@@ -5,6 +5,7 @@ import { BackHandler } from "react-native";
 
 jest.mock("expo-font", () => ({ ...jest.requireActual("expo-font"), useFonts: () => [true, null] }));
 
+jest.mock("expo-audio", () => ({}));
 jest.mock("~/auth/captcha-frame", () => ({ CaptchaFrame: () => null }));
 jest.mock("~/auth/session", () => {
   const { useSyncExternalStore } = jest.requireActual("react");

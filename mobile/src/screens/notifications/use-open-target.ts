@@ -20,6 +20,7 @@ export function useOpenTarget() {
     if ("habitId" in target) return router.navigate({ pathname: "/nawyki/[id]", params: { id: target.habitId } });
     if ("workout" in target) return router.navigate({ pathname: "/moduly/sport", params: { workout: target.workout, link: String(Date.now()) } });
     if ("month" in target) return router.navigate({ pathname: "/moduly/pieniadze", params: { ...(target.month && { month: target.month }), link: String(Date.now()) } });
+    if ("planWeek" in target) return router.dismissTo({ pathname: "/moduly/odzywianie/plan", params: { week: String(target.planWeek), link: String(Date.now()) } });
     router.dismissTo(target.path);
   };
 }

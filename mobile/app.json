@@ -27,7 +27,8 @@
       "expo-font",
       ["expo-splash-screen", { "backgroundColor": "#f4f4f3", "image": "./assets/splash.png", "imageWidth": 120 }],
       "expo-localization",
-      ["expo-image-picker", { "photosPermission": "Wybierzesz z nich swoje zdjęcie profilowe.", "cameraPermission": false, "microphonePermission": false }],
+      ["expo-image-picker", { "photosPermission": "Wybierzesz z nich swoje zdjęcie profilowe.", "cameraPermission": false, "microphonePermission": "Nagrasz głosówkę do asystenta, a aplikacja zamieni ją na tekst." }],
+      ["expo-audio", { "microphonePermission": "Nagrasz głosówkę do asystenta, a aplikacja zamieni ją na tekst.", "enableBackgroundPlayback": false }],
       ["expo-notifications", { "icon": "./assets/android-notification.png", "color": "#3f7350" }]
     ],
     "experiments": { "typedRoutes": true },

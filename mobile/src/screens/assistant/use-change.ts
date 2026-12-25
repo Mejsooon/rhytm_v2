@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 
-import { type CardClick, CLICK_SAID, isWorking, LOST, spoken, STAYS } from "@/features/assistant/changes/card-texts";
+import { type CardClick, CLICK_SAID, isWorking, LOST, spoken, STAYS, titleOf } from "@/features/assistant/changes/card-texts";
 import type { ChangeState, ChangeView } from "@/features/assistant/changes/change-store";
+import type { FilledRow } from "@/features/assistant/changes/fill";
+import type { MenuPicks } from "@/features/assistant/changes/menu";
 
 import { type Chat, changeCard } from "./chat";
 
 const LOOK_MS = 5000;
 
-const call = (id: string, kind: CardClick) => {
+// A number is the option of a choice, a list the filled rows, an object the picks of a meal plan, { plan } those of a made plan
+export type Click = CardClick | FilledRow[] | MenuPicks | { plan: MenuPicks };
+
+const call = (id: string, kind: Click) => {
+  if (Array.isArray(kind)) return changeCard("applyFill", id, kind);
+  if (typeof kind === "object") return "plan" in kind ? changeCard("applyPlan", id, kind.plan) : changeCard("applyMenu", id, kind);
   if (typeof kind === "number") return changeCard("chooseChange", id, kind);
   if (kind === "undo" || kind === "force") return changeCard("undoChange", id, { force: kind === "force" });
   return changeCard(kind === "apply" ? "applyChange" : kind === "decline" ? "declineChange" : "redoChange", id);
@@ -23,9 +30,10 @@ export function useChange(change: ChangeView, chat: CardHost) {
   const [problem, setProblem] = useState<{ message: string; isConflict: boolean; state: ChangeState } | null>(null);
   const { id, state, card } = change;
 
-  async function click(kind: CardClick) {
+  // true = the server has done it
+  async function click(kind: Click): Promise<boolean> {
     // A second tap can come before the buttons are drawn as disabled
-    if (isRunning.current) return;
+    if (isRunning.current) return false;
     isRunning.current = true;
     setPending(true);
     setProblem(null);
@@ -34,14 +42,17 @@ export function useChange(change: ChangeView, chat: CardHost) {
     setPending(false);
     if (!result) {
       setProblem({ message: LOST, isConflict: false, state });
-      return chat.reloadChanges();
+      await chat.reloadChanges();
+      return false;
     }
     if (result.change) chat.putChanges(result.change, result.ok ? result.made : undefined);
     if (!result.ok) setProblem({ message: result.message, isConflict: result.conflict !== undefined, state: result.change?.state ?? state });
+    else if (typeof kind === "object") chat.say(titleOf(result.change));
     else if (typeof kind !== "number") chat.say(CLICK_SAID[kind]);
     else if (card.type === "choice") chat.say([card.options[result.change.chosen ?? kind].text, result.made && spoken(result.made)].filter(Boolean).join(" "));
     // The change that the option made is known only from the database: an earlier tap made it, or it was left half done
     if (typeof kind === "number" && result.change && result.change.state !== "open" && !(result.ok && result.made)) await chat.reloadChanges();
+    return result.ok;
   }
 
   // Carried out elsewhere or by a function that may be dead. refreshChange finishes what such a function left.
@@ -64,7 +75,7 @@ export function useChange(change: ChangeView, chat: CardHost) {
 
   return {
     pending,
-    click: (kind: CardClick) => void click(kind),
+    click,
     // Only of the state that the card is still in
     problem: problem?.state === state ? problem : null,
     // "Zostaw" under a conflict

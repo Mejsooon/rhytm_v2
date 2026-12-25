@@ -14,6 +14,7 @@ import Animated, { useReducedMotion } from "react-native-reanimated";
 import { textOver } from "@/features/assistant/changes/card-texts";
 import type { ChangeView } from "@/features/assistant/changes/change-store";
 import type { ChatConversation, ChatMessage } from "@/features/assistant/chat-core";
+import type { ChatClock } from "@/features/assistant/conversation-groups";
 import type { AnswerDetails } from "@/features/assistant/load-conversations";
 import { plainAnswer } from "@/features/assistant/plain-answer";
 import { repeatsChange } from "@/features/assistant/repeats-change";
@@ -94,7 +95,9 @@ type Props = Pick<ChatConversation, "returns" | "memories"> & {
   message: ChatMessage;
   // The card of this answer, and after a choice also the change that the option made
   cards: ChangeView[];
+  isOldDraft: boolean;
   chat: Chat;
+  clock: ChatClock;
   isLast: boolean;
   // Something can be asked now
   canAsk: boolean;
@@ -104,7 +107,7 @@ type Props = Pick<ChatConversation, "returns" | "memories"> & {
   onLink: (href: string) => void;
 };
 
-export function Answer({ message, cards: [change, made], returns, memories, chat, isLast, canAsk, canReturn, onSources, onCopy, onLink }: Props) {
+export function Answer({ message, cards: [change, made], returns, memories, isOldDraft, chat, clock, isLast, canAsk, canReturn, onSources, onCopy, onLink }: Props) {
   const { id, details, rating } = message;
   if (message.status !== "done" && !message.text) return <LiveSteps message={message} />;
   if (message.status !== "done") return <View style={styles.answer}><AnswerText text={message.text} isOpen /></View>;
@@ -121,12 +124,12 @@ export function Answer({ message, cards: [change, made], returns, memories, chat
           {`${unverified.length === 1 ? "Tej liczby" : "Tych liczb"} nie ma w Twoich danych${pages.length > 0 ? " ani we wskazanym źródle" : ""}: ${unverified.join(", ")}.`}
         </Txt>
       )}
-      {change && <ChangeCard change={change} above={text} chat={chat} onLink={onLink} />}
+      {change && <ChangeCard change={change} above={text} chat={chat} clock={clock} isOld={isOldDraft} onLink={onLink} />}
       {picked && (
         <>
           <Bubble text={picked.label} />
           <AnswerText text={picked.text} />
-          {made && <ChangeCard change={made} above={picked.text} chat={chat} onLink={onLink} />}
+          {made && <ChangeCard change={made} above={picked.text} chat={chat} clock={clock} onLink={onLink} />}
         </>
       )}
       {details?.ask && isLast && canAsk && <QuestionCard {...details.ask} onAnswer={(answer) => chat.send(answer)} />}

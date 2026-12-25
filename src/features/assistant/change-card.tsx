@@ -8,17 +8,14 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { buttonsOf, isWorking, statusOf, titleOf, withoutNothingYet } from "./changes/card-texts";
 import type { ChangeView } from "./changes/change-store";
-import type { GapKind } from "./changes/fill";
+import { GAP_SOURCES, readDraft, type Draft } from "./changes/fill-draft";
 import { useChange } from "./changes/use-change";
 import { CARD_BOX, CARD_FOOT, CARD_LINK, CardHead, type CardProps } from "./draft-card";
-import { FillRows, readDraft, type Draft } from "./fill-rows";
+import { FillRows } from "./fill-rows";
 import { MenuChangeCard } from "./menu-card";
 import { MadePlanCard } from "./plan-card";
 import { SOURCE_ICONS } from "./source-icons";
-import { SOURCES, type SourceKey } from "./sources";
-
-// The icon and the colour
-const GAP_SOURCES: Record<GapKind, SourceKey> = { due: "projects", blocks: "calendar", habits: "habits", nights: "sleep" };
+import { SOURCES } from "./sources";
 
 export const ChangeCard = (props: CardProps) => (props.change.menu ? <MenuChangeCard {...props} /> : props.change.plan ? <MadePlanCard {...props} /> : <PlanChangeCard {...props} />);
 

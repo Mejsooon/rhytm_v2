@@ -13,16 +13,13 @@ import { dayTitle, localDate, minutesText } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { repeatsChange } from "./repeats-change";
 import { AgreementLine } from "./returns/agreement-line";
+import { isOldDraft } from "./changes/draft-view";
 import { SOURCES } from "./sources";
 import { answerProblem, type ChatConversation } from "./chat-core";
 import type { AssistantChat } from "./use-assistant-chat";
 
 // Closer to the bottom than this counts as being there
 const BOTTOM_PX = 40;
-
-// A newer draft replaces the older ones of its kind
-const draftKind = ({ menu, plan }: ChangeView) => (menu ? "menu" : plan?.card.kind === "training" ? plan.card.sport : plan?.card.kind);
-const isOldDraft = (change: ChangeView, changes: ChangeView[]) => draftKind(change) !== undefined && changes.findLast((c) => draftKind(c) === draftKind(change)) !== change;
 
 // canAsk: no answer is running and the limit is not used up. onEdit also moves the focus. waiting: what the answer shows
 // before its first step. canReturn: the assistant may come back to it. className: of the scrolled box, for the

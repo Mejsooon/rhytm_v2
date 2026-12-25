@@ -6,16 +6,18 @@ import { todayIso } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { loadCalendarProjects } from "@/features/projects/load-calendar-projects";
 import { sportStatus } from "@/features/sport/model";
+import { loadReturnCard } from "@/features/today/load-return-card";
 import { loadToday } from "@/features/today/load-today";
 import type { Database } from "@/types/database";
 import type { PhoneToday } from "./contract";
 
 // The day as data, not as finished texts: the phone counts it with the same files as the web, also without the internet
 export async function loadPhoneToday(supabase: SupabaseClient<Database>, userId: string, now = new Date()): Promise<PhoneToday> {
-  const [data, { projectTasks }, consent] = await Promise.all([
+  const [data, { projectTasks }, consent, returnCard] = await Promise.all([
     loadToday(supabase, userId, now),
     loadCalendarProjects(supabase, userId, addDays(todayIso("UTC", now), -63)),
     supabase.from("profiles").select("health_consent").eq("user_id", userId).maybeSingle(),
+    loadReturnCard(supabase, userId),
   ]);
   if (consent.error) throw new Error(consent.error.message);
   const { today, nowMin } = data;
@@ -46,5 +48,6 @@ export async function loadPhoneToday(supabase: SupabaseClient<Database>, userId:
     mealList: data.meals,
     templates: data.templates,
     kinds: data.activityKinds,
+    returnCard,
   };
 }

@@ -27,7 +27,7 @@ function ChangeRow({ change, clock, host }: { change: ChangeView; clock: PhoneAs
         titleColor={change.state === "undone" ? colors.secondary : undefined}
         detail={detailParts(change, clock).join(", ")}
         error={problem?.message}
-        trailing={button ? <TextAction label={button.label} about={title} disabled={pending} onPress={() => click(button.kind)} /> : null}
+        trailing={button ? <TextAction label={button.label} about={title} disabled={pending} onPress={() => void click(button.kind)} /> : null}
       />
       {!problem && message && (
         <Txt variant="secondary" color={colors.secondary} style={styles.note}>
@@ -37,7 +37,7 @@ function ChangeRow({ change, clock, host }: { change: ChangeView; clock: PhoneAs
       {problem?.isConflict && (
         <View style={styles.conflict}>
           <TextAction label="Zostaw" about={title} onPress={leave} />
-          <TextAction label="Cofnij mimo to" about={title} disabled={pending} onPress={() => click("force")} />
+          <TextAction label="Cofnij mimo to" about={title} disabled={pending} onPress={() => void click("force")} />
         </View>
       )}
     </View>
