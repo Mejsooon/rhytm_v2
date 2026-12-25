@@ -164,15 +164,15 @@ class Component extends DCLogic {
       ['act', 'Dodaj posiłek', 'przepis albo produkt na dziś'], ['act', 'Nowy wyjazd', 'termin, budżet i lista do spakowania'],
       ['act', 'Szybkie dodawanie', 'bieg, blok, sen… jednym zdaniem'], ['act', 'Nowy nawyk', 'harmonogram i przypomnienie'],
       ['act', 'Nowa strona', 'pusta kartka z tekstem, listami i bazami danych'],
-      ['cal', 'rhytm — kod', 'dziś 10:00–12:30 · Projekty'], ['cal', 'Wykład — SO', 'dziś 13:00–14:30 · Studia'], ['cal', 'Nauka do kolokwium', 'dziś 18:30–20:00 · Studia'],
+      ['cal', 'Blog — wpisy', 'dziś 10:00–12:30 · Projekty'], ['cal', 'Wykład — Statystyka', 'dziś 13:00–14:30 · Studia'], ['cal', 'Nauka do kolokwium', 'dziś 18:30–20:00 · Studia'],
       ['sport', 'Bieg 10 km', 'dziś 16:00 · bieg'], ['sport', 'Szablon Full body', 'siłownia · 3 ćwiczenia'], ['sport', 'Szablon Nogi', 'siłownia · 5 ćwiczeń'],
       ['hab', 'Suplementy', 'codziennie · seria 21 dni'], ['hab', 'Woda 2 l', 'codziennie · seria 12 dni'], ['hab', 'Czytanie 20 min', 'codziennie · seria 6 dni'], ['hab', 'Rozciąganie', 'pn, śr, pt · seria 3 dni'], ['hab', 'Bez słodyczy', 'codziennie · seria 2 dni'],
-      ['learn', 'Atomic Habits', 'James Clear · Czytam'], ['learn', 'Hacking: The Art of Exploitation', 'Jon Erickson · Czytam'], ['learn', 'Jr Penetration Tester', 'TryHackMe · W trakcie'], ['learn', 'Python od podstaw', 'Udemy · W trakcie'], ['learn', 'Sieci komputerowe — CCNA 1', 'Cisco NetAcad · W trakcie'],
-      ['proj', 'Chainlock', 'Własne · W toku'], ['proj', 'Projekt z baz danych — drony', 'Studia · W toku'], ['proj', 'rhytm v3', 'Własne · W toku'], ['proj', 'Projekty', 'zadanie · rhytm v3'], ['proj', 'Ustawienia i kosz', 'zadanie · rhytm v3'],
+      ['learn', 'Atomic Habits', 'James Clear · Czytam'], ['learn', 'Dlaczego śpimy', 'Matthew Walker · Czytam'], ['learn', 'Business English B2', 'Coursera · W trakcie'], ['learn', 'Hiszpański od podstaw', 'Udemy · W trakcie'], ['learn', 'Marketing internetowy', 'Coursera · W trakcie'],
+      ['proj', 'Półmaraton', 'Własne · W toku'], ['proj', 'Projekt z ekonomii — ankieta', 'Studia · W toku'], ['proj', 'Blog o gotowaniu', 'Własne · W toku'], ['proj', 'Menu i kategorie', 'zadanie · Blog o gotowaniu'], ['proj', 'Stopka i kontakt', 'zadanie · Blog o gotowaniu'],
       ['travel', 'Lizbona', '12–16.01.2027 · za 56 dni'], ['travel', 'Tatry', '21–23.02.2027 · za 96 dni'],
       ['food', 'Kurczak teriyaki z ryżem', 'Obiad · 30 min'], ['food', 'Owsianka proteinowa z bananem', 'Śniadanie · 10 min'], ['food', 'Skyr z owocami i granolą', 'Przekąska · 5 min'],
       ['mod', 'Pieniądze', '12 aktywnych subskrypcji · 517,79 zł / mies.'], ['mod', 'Netflix', 'Subskrypcje · 43,00 zł · odnowienie jutro'], ['mod', 'Nauka', '5 w toku'], ['mod', 'Projekty', '8 projektów'], ['mod', 'Podróże', '2 nadchodzące'], ['mod', 'Odżywianie', '8 przepisów'],
-      ['page', 'Pluginy Claude Code', '7 pozycji'], ['page', 'Strony internetowe', '8 pozycji']
+      ['page', 'Miejsca w okolicy', '7 pozycji'], ['page', 'Strony internetowe', '8 pozycji']
     ].filter((d) => !nh || (d[0] !== 'sport' && d[0] !== 'food' && ['Zapisz bieg', 'Zapisz trening na siłowni', 'Zapisz sen', 'Dodaj posiłek', 'Odżywianie'].indexOf(d[1]) < 0)).map((d) => [G[d[0]][0], d[0], d[1], d[2], G[d[0]][1] || d[1][0], G[d[0]][2]]);
     const SC = [['all', 'Wszystko'], ...['cal', 'sport', 'hab', 'learn', 'proj', 'travel', 'food', 'mod', 'page'].map((k) => [k, G[k][0]])].filter((x) => !nh || (x[0] !== 'sport' && x[0] !== 'food'));
     const match = (d) => (scope === 'all' || d[1] === scope || d[1] === 'act') && (!ql || (d[2] + ' ' + d[3]).toLowerCase().indexOf(ql) >= 0);

@@ -60,7 +60,7 @@ export function StepGoals({
           <input
             id={`${id}-name`}
             className={INPUT}
-            placeholder="np. Mejson"
+            placeholder="np. Adam"
             autoComplete="given-name"
             maxLength={40}
             value={draft.name}

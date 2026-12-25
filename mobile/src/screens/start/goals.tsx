@@ -60,7 +60,7 @@ export function GoalsStep({ draft, onChange, hasHealth, isFree, ...footer }: Ste
             accessibilityLabel="Mów mi"
             value={draft.name}
             onChangeText={(name) => onChange({ ...draft, name })}
-            placeholder="np. Mejson"
+            placeholder="np. Adam"
             placeholderTextColor="#75757c"
             maxLength={40}
             autoComplete="given-name"

@@ -307,7 +307,7 @@ export function TransactionDialog({
             id="tx-description"
             autoComplete="off"
             maxLength={200}
-            placeholder={isSub ? "np. Netflix" : type === "expense" ? "np. Biedronka" : "np. Zlecenie Framer"}
+            placeholder={isSub ? "np. Netflix" : type === "expense" ? "np. Biedronka" : "np. Wypłata"}
             value={description}
             aria-invalid={noDescription}
             aria-describedby={noDescription ? "tx-description-error" : undefined}
