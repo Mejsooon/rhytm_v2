@@ -1,13 +1,14 @@
 // The agreement between the server and the phone app (mobile/), imported by both. Installed apps are not updated all at
 // once: functions and optional fields may be added, a breaking change gets a new name.
-import type { stopAnswer, rateAnswer, setConversationSources, openConversation, deleteConversation, forgetMemory, waitForData, setReturn, dropReturn, saveConsent, saveAddressForm, saveChangeModules, saveWebSearch, saveTalkSwitch, editMemory, forgetMemories, restoreMemories, deleteAllConversations, withdrawConsent } from "@/features/assistant/actions";
+import type { stopAnswer, rateAnswer, setConversationSources, openConversation, deleteConversation, forgetMemory, waitForData, setReturn, dropReturn, answerReturn, postponeReturn, endReturn, saveConsent, saveAddressForm, saveChangeModules, saveWebSearch, saveTalkSwitch, editMemory, forgetMemories, restoreMemories, deleteAllConversations, withdrawConsent } from "@/features/assistant/actions";
 import type { Access } from "@/features/assistant/access";
 import type { ChangeView } from "@/features/assistant/changes/change-store";
 import type { ChatClock } from "@/features/assistant/conversation-groups";
 import type { AssistantUsage, HistorySummary } from "@/features/assistant/load-conversations";
 import type { MemoryView } from "@/features/assistant/memory/memory-store";
-import type { applyChange, chooseChange, declineChange, redoChange, refreshChange, undoChange } from "@/features/assistant/changes/change-actions";
+import type { applyChange, applyFill, applyMenu, applyPlan, chooseChange, declineChange, redoChange, refreshChange, undoChange } from "@/features/assistant/changes/change-actions";
 import type { ChatData } from "@/features/assistant/load-chat";
+import type { ReturnCardData } from "@/features/today/load-return-card";
 import type { changeOccurrence, createBlock, loadMoveBusy } from "@/features/calendar/actions";
 import type { createCategory, deleteCategory, moveCategory, setCategoryHidden, updateCategory } from "@/features/categories/actions";
 import type { BlockProject, CalendarData, CalendarProfile, PageDate, RenewalItem, TermItem } from "@/features/calendar/load-calendar";
@@ -158,6 +159,8 @@ export type PhoneToday = Pick<
   // For adding: workout templates and the user's own kinds of activity
   templates?: { id: string; name: string }[];
   kinds?: ActivityKindRow[];
+  // null: no assistant, or nothing may come from it
+  returnCard?: ReturnCardData | null;
 };
 
 export type CalendarLayers = Pick<CalendarSettings, "showSport" | "showRenewals" | "showPages">;
@@ -555,6 +558,9 @@ export type PhoneFunctions = {
   waitForData: Web<typeof waitForData>;
   setReturn: Web<typeof setReturn>;
   dropReturn: Web<typeof dropReturn>;
+  answerReturn: Web<typeof answerReturn>;
+  postponeReturn: Web<typeof postponeReturn>;
+  endReturn: Web<typeof endReturn>;
   saveConsent: Web<typeof saveConsent>;
   saveAddressForm: Web<typeof saveAddressForm>;
   saveChangeModules: Web<typeof saveChangeModules>;
@@ -566,6 +572,9 @@ export type PhoneFunctions = {
   deleteAllConversations: Web<typeof deleteAllConversations>;
   withdrawConsent: Web<typeof withdrawConsent>;
   applyChange: Web<typeof applyChange>;
+  applyFill: Web<typeof applyFill>;
+  applyMenu: Web<typeof applyMenu>;
+  applyPlan: Web<typeof applyPlan>;
   chooseChange: Web<typeof chooseChange>;
   declineChange: Web<typeof declineChange>;
   redoChange: Web<typeof redoChange>;

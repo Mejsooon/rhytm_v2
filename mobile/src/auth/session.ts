@@ -108,8 +108,8 @@ async function renew(current: number): Promise<{ token: string } | "session" | "
 
 const READ_MS = 30_000;
 // The routes of the web that are not a function: the conversations, whose answers come as a stream. Throws when there is
-// no connection. A question has no time limit, because its answer can take minutes.
-export async function request(path: string, question?: object): Promise<Response> {
+// no connection. A question has no time limit, because its answer can take minutes. Bytes are a voice message.
+export async function request(path: string, question?: object | Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<Response> {
   const current = generation;
   const end = async (reason: string): Promise<never> => {
     if (reason === "none" && current === generation) await signOut({ keepChanges: true });
@@ -118,12 +118,13 @@ export async function request(path: string, question?: object): Promise<Response
   const ask = async (token: string) => {
     const abort = new AbortController();
     const timer = question ? undefined : setTimeout(() => abort.abort(), READ_MS);
+    const isSound = question instanceof Uint8Array;
     const response = await fetch(`${ORIGIN}${path}`, {
       method: question ? "POST" : "GET",
       credentials: "omit",
-      headers: { ...APP_HEADERS, Authorization: `Bearer ${token}`, ...(question && { "Content-Type": "application/json" }) },
-      ...(question && { body: JSON.stringify(question) }),
-      signal: abort.signal,
+      headers: { ...APP_HEADERS, Authorization: `Bearer ${token}`, ...(question && { "Content-Type": isSound ? "audio/wav" : "application/json" }) },
+      ...(question && { body: isSound ? question : JSON.stringify(question) }),
+      signal: signal ?? abort.signal,
     }).finally(() => clearTimeout(timer));
     if (response.status === 426) requireUpdate();
     if (current !== generation) throw new Error("session");

@@ -16,9 +16,11 @@ let mockData: PhoneToday;
 let mockOnline = true;
 let mockParams = {};
 jest.mock("expo-crypto", () => ({ randomUUID: () => "e1" }));
-jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useLocalSearchParams: () => mockParams, useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }) }));
-jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
-jest.mock("~/data/network", () => ({ isOnline: () => mockOnline, useNetworkNotice: () => null }));
+const mockNavigate = jest.fn();
+const mockRequest = jest.fn();
+jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useLocalSearchParams: () => mockParams, useRouter: () => ({ push: jest.fn(), navigate: (to: object) => mockNavigate(to) }) }));
+jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args), request: (...args: unknown[]) => mockRequest(...args) }));
+jest.mock("~/data/network", () => ({ isOnline: () => mockOnline, useNeedsInternet: () => (action: () => void) => action, useNetworkNotice: () => null }));
 jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: mockLoadedAt, hasFailed: false, refresh: mockRefresh }) }));
 const mockLoadedAt = LOADED_AT;
 const mockEntries = new Map();
@@ -238,4 +240,28 @@ test("a link from another tab opens its form, but none for health without the co
   await screen.unmount();
   await show("16:22", { hasHealth: false });
   expect(screen.queryByText("Ostatnia noc")).toBeNull();
+});
+
+const returning = { id: "r1", conversationId: "c1", kind: "agreement" as const, since: "2026-11-12", lead: "W czwartek miały ruszyć drony", body: "", question: "Jak poszło?" };
+
+test("the assistant comes back to a conversation once, and a failed answer brings the card back", async () => {
+  await show("16:22", { returnCard: { today: TUESDAY, mayPrepare: false, card: returning } });
+  mockRun.mockResolvedValueOnce({ ok: false, code: "offline" });
+  await press("Jutro");
+  expect(screen.getByText(returning.lead)).toBeOnTheScreen();
+  mockRun.mockResolvedValue(saved());
+  await press("Odpowiedz");
+  expect(mockRun).toHaveBeenLastCalledWith("answerReturn", "r1");
+  expect(mockNavigate).toHaveBeenCalledWith({ pathname: "/asystent", params: { conversation: "c1" } });
+  expect(screen.queryByText(returning.lead)).toBeNull();
+});
+
+test("a card that is not ready yet is prepared, and one of another day does not show", async () => {
+  mockRequest.mockResolvedValue({ ok: true, json: async () => ({ card: returning }) });
+  await show("16:22", { returnCard: { today: TUESDAY, mayPrepare: true, card: null } });
+  await act(async () => void (await jest.advanceTimersByTimeAsync(500)));
+  expect(screen.getByText(returning.lead)).toBeOnTheScreen();
+  await screen.unmount();
+  await show("16:22", { returnCard: { today: "2026-11-16", mayPrepare: false, card: returning } });
+  expect(screen.queryByText(returning.lead)).toBeNull();
 });

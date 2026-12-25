@@ -1,4 +1,5 @@
 import ArrowUp from "lucide-react-native/icons/arrow-up";
+import Mic from "lucide-react-native/icons/mic";
 import Pencil from "lucide-react-native/icons/pencil";
 import Plus from "lucide-react-native/icons/plus";
 import Square from "lucide-react-native/icons/square";
@@ -60,9 +61,11 @@ type FieldProps = {
   onFocus: () => void;
   onAdd: () => void;
   onSend: () => void;
+  // null: this account has no voice messages
+  onRecord: (() => void) | null;
   onStop: () => void;
 };
-export function Field({ value, placeholder, isAnswering, canSend, field, onChange, onFocus, onAdd, onSend, onStop }: FieldProps) {
+export function Field({ value, placeholder, isAnswering, canSend, field, onChange, onFocus, onAdd, onSend, onRecord, onStop }: FieldProps) {
   const length = value.trim().length;
   return (
     <>
@@ -80,6 +83,10 @@ export function Field({ value, placeholder, isAnswering, canSend, field, onChang
           <Press onPress={onStop} accessibilityLabel="Zatrzymaj odpowiedź" style={[styles.button, styles.black]}>
             <Square size={15} color="#ffffff" strokeWidth={3} />
           </Press>
+        ) : onRecord && value === "" ? (
+          <Press onPress={onRecord} accessibilityLabel="Nagraj głosówkę" style={styles.button}>
+            <Mic size={22} color={colors.text} strokeWidth={2.25} />
+          </Press>
         ) : (
           <Press onPress={onSend} disabled={!canSend} accessibilityLabel="Wyślij" style={[styles.button, styles.black]}>
             <ArrowUp size={21} color="#ffffff" strokeWidth={2.5} />
@@ -90,9 +97,9 @@ export function Field({ value, placeholder, isAnswering, canSend, field, onChang
   );
 }
 
-export const FootNote = () => (
+export const FootNote = ({ isRecording }: { isRecording?: boolean }) => (
   <Txt variant="caption" color={colors.secondary} style={styles.foot}>
-    Asystent może się mylić. Sprawdzaj ważne rzeczy.
+    {isRecording ? "Do 2 minut. Nagranie zamieniamy na tekst i od razu usuwamy." : "Asystent może się mylić. Sprawdzaj ważne rzeczy."}
   </Txt>
 );
 
@@ -139,7 +146,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, minHeight: 44, maxHeight: 205, paddingTop: 10, paddingBottom: 11, paddingHorizontal: 4, fontFamily: fonts.regular, fontSize: 17, lineHeight: 23, color: colors.text, textAlignVertical: "center", outlineWidth: 0 },
   button: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   black: { backgroundColor: colors.text },
-  foot: { textAlign: "center", paddingTop: 8, paddingHorizontal: 16 },
+  foot: { textAlign: "center", paddingTop: 8 },
   limit: { padding: 16 },
   limitText: { paddingTop: 2, paddingBottom: 12 },
   consent: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, paddingHorizontal: 16 },

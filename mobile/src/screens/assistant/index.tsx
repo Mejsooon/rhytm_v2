@@ -31,6 +31,7 @@ import { Press } from "~/components/press";
 import { RoundButtons } from "~/components/round-buttons";
 import { Txt } from "~/components/text";
 import { ToastBar, useToast } from "~/components/toast";
+import { useNeedsInternet } from "~/data/network";
 import { useScreen } from "~/data/screens";
 import { useOpenTarget } from "~/screens/notifications/use-open-target";
 import { useSheet } from "~/screens/settings/sheets";
@@ -44,7 +45,9 @@ import { FirstRun } from "./first-run";
 import { Frame } from "./frame";
 import { Conversations, lower } from "./list";
 import { type AskKind, suggestionsOf } from "./places";
-import { addSheet, deleteSheet, optionsSheet, sourcesSheet } from "./sheets";
+import { addSheet, deleteSheet, optionsSheet, returnSheet, sourcesSheet } from "./sheets";
+import { useVoice } from "./voice";
+import { VoiceBar, VoiceError } from "./voice-bar";
 
 const MENU = { width: 276, height: 112, tall: 170 };
 
@@ -151,6 +154,8 @@ function Loaded({ data, loadedAt, refresh, params, isAsking, isHalf, isListOpen,
   const [footHeight, setFootHeight] = useState(110);
   const keyboard = useKeyboardHeight();
   const { height: lift } = useReanimatedKeyboardAnimation();
+  const needsInternet = useNeedsInternet();
+  const voice = useVoice({ onText: chat.addVoice, resetKey: view });
 
   const { access, clock, hasHealth } = data;
   const { openId, running, entries, usage } = state;
@@ -161,6 +166,7 @@ function Loaded({ data, loadedAt, refresh, params, isAsking, isHalf, isListOpen,
   const limited = limitReached(access.plan, usage);
   const isAnswering = running !== null && running.conversationId === openId;
   const canAsk = running === null && limited === null;
+  const isRecording = voice.state !== "idle" && voice.state !== "failed";
   const canRead = isOutdated(access) || entries.length > 0;
   const isFailed = openId !== null && !conversation && state.failedLoads[openId] === true;
 
@@ -201,6 +207,7 @@ function Loaded({ data, loadedAt, refresh, params, isAsking, isHalf, isListOpen,
   const send = (suggestion?: string) => {
     onFull();
     Keyboard.dismiss();
+    voice.cancel();
     // Kept until the question is stored, because it may have to be sent again
     chat.send(suggestion, place ?? undefined);
   };
@@ -245,6 +252,8 @@ function Loaded({ data, loadedAt, refresh, params, isAsking, isHalf, isListOpen,
     show(
       optionsSheet({
         title: conversation?.title ?? "",
+        returnsOn: access.returnsOn ? (returnsOn ?? "never") : null,
+        onReturn: () => show(returnSheet({ today: clock.today, returnsOn, onPick: (date) => { closeSheet(); void chat.setReturn(date); }, onDrop: () => { closeSheet(); void chat.dropReturn(); } })),
         onSettings: openSettings,
         onDelete: () =>
           show(
@@ -257,6 +266,7 @@ function Loaded({ data, loadedAt, refresh, params, isAsking, isHalf, isListOpen,
       }),
     );
   const edit = (id: string) => {
+    voice.cancel();
     chat.edit(id);
     field.current?.focus();
   };
@@ -378,22 +388,37 @@ function Loaded({ data, loadedAt, refresh, params, isAsking, isHalf, isListOpen,
           <>
             {items.length > 0 && <ChosenLine items={items} />}
             {editedAt >= 0 && <EditingBar hasLater={messages.slice(editedAt + 1).some(({ role }) => role === "user")} onCancel={() => { chat.cancelEdit(); Keyboard.dismiss(); }} />}
-            <Field
-              value={draft.text}
-              placeholder={conversation ? "Odpowiedz albo dopytaj" : "Zapytaj albo poproś o zmianę"}
-              isAnswering={isAnswering}
-              canSend={draft.text.trim().length > 0 && draft.text.trim().length <= MAX_QUESTION_CHARS && running === null && (openId === null || conversation !== null)}
-              field={field}
-              onChange={chat.setDraft}
-              onFocus={onFull}
-              onAdd={() => {
-                Keyboard.dismiss();
-                show(addSheet({ access, hasHealth, usage, chosen, onChange: (next) => void chat.setSources(next), onSettings: openSettings, onClose: closeSheet }));
-              }}
-              onSend={() => send()}
-              onStop={chat.stop}
-            />
-            <FootNote />
+            <VoiceError voice={voice} disabled={!canAsk} />
+            {isRecording ? (
+              <VoiceBar voice={voice} />
+            ) : (
+              <Field
+                value={draft.text}
+                placeholder={conversation ? "Odpowiedz albo dopytaj" : "Zapytaj albo poproś o zmianę"}
+                isAnswering={isAnswering}
+                canSend={draft.text.trim().length > 0 && draft.text.trim().length <= MAX_QUESTION_CHARS && running === null && (openId === null || conversation !== null)}
+                field={field}
+                onChange={chat.setDraft}
+                onFocus={onFull}
+                onAdd={() => {
+                  Keyboard.dismiss();
+                  show(addSheet({ access, hasHealth, usage, chosen, onChange: (next) => void chat.setSources(next), onSettings: openSettings, onClose: closeSheet, onPlan: canAsk ? (text, sources) => { closeSheet(); setAbout(null); onFull(); chat.startPlan(text, sources); } : null }));
+                }}
+                onSend={() => send()}
+                onRecord={
+                  data.voiceOn
+                    ? needsInternet(() => {
+                        if (voice.usedUp) return toast(voice.usedUp);
+                        onFull();
+                        Keyboard.dismiss();
+                        voice.start();
+                      })
+                    : null
+                }
+                onStop={chat.stop}
+              />
+            )}
+            <FootNote isRecording={isRecording} />
           </>
         )}
       </Foot>

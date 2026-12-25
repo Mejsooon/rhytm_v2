@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const loadToday = vi.hoisted(() => vi.fn());
 vi.mock("@/features/today/load-today", () => ({ loadToday }));
+vi.mock("@/features/today/load-return-card", () => ({ loadReturnCard: async () => ({ today: "2026-12-24", card: null, mayPrepare: true }) }));
 vi.mock("@/features/projects/load-calendar-projects", () => ({
   loadCalendarProjects: async () => ({ projectTasks: new Map([["pt1", { milestone: null, project: { id: "p1", title: "rhytm v3" } }]]) }),
 }));
@@ -36,6 +37,7 @@ it("answers with data that survives JSON and without what the phone does not sho
     meals: 2,
     mealList: [{ id: "m1" }, { id: "m2" }],
     hasHealth: true,
+    returnCard: { today: "2026-12-24", card: null, mayPrepare: true },
   });
   expect(day.profile).not.toHaveProperty("weightKg");
 });

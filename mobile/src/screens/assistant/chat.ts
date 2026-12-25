@@ -177,7 +177,7 @@ export function useChat(data: PhoneAssistant, loadedAt: number, refresh: () => P
 }
 export type Chat = ReturnType<typeof useChat>["chat"];
 
-type CardAction = "applyChange" | "declineChange" | "redoChange" | "undoChange" | "chooseChange" | "refreshChange";
+type CardAction = "applyChange" | "applyFill" | "applyMenu" | "applyPlan" | "declineChange" | "redoChange" | "undoChange" | "chooseChange" | "refreshChange";
 // null = no reply, so nobody knows what happened
 export async function changeCard<Name extends CardAction>(name: Name, ...args: Parameters<PhoneFunctions[Name]>): Promise<ChangeResult | null> {
   if (!isOnline()) return { ok: false, message: NEEDS_INTERNET, change: null };

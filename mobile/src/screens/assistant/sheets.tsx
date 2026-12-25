@@ -1,21 +1,26 @@
 import Check from "lucide-react-native/icons/check";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ExternalLink from "lucide-react-native/icons/external-link";
 import Globe from "lucide-react-native/icons/globe";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 
+import type { IsoDate } from "@/components/controls/calendar-math";
 import type { Access } from "@/features/assistant/access";
 import { onDay } from "@/features/assistant/chat-texts";
 import type { ChatMessage } from "@/features/assistant/chat-core";
 import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
 import type { AssistantUsage } from "@/features/assistant/load-conversations";
-import { DESTINATION_PARTS, NEWS_PARTS, offeredModules, SOURCES, type SourceKey, WEB_SEARCH } from "@/features/assistant/sources";
+import { PLANS } from "@/features/assistant/made-plans";
+import { type ChangeModule, DESTINATION_PARTS, NEWS_PARTS, offeredModules, SOURCES, type SourceKey, WEB_SEARCH } from "@/features/assistant/sources";
+import { returnChoices, type ReturnDay } from "@/features/assistant/returns/return-dates";
 import { siteName } from "@/features/assistant/web-source";
+import { shortDay } from "@/features/sport/week-model";
 
 import { Button } from "~/components/button";
 import { CardList, Row } from "~/components/card";
-import { Chip } from "~/components/choices";
+import { Chip, RadioMark } from "~/components/choices";
 import { Press } from "~/components/press";
 import type { SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
@@ -81,10 +86,13 @@ export function sourcesSheet(message: ChatMessage): SheetParts {
   };
 }
 
-type AddProps = { access: Access; hasHealth: boolean; usage: AssistantUsage; chosen: SourceKey[]; onChange: (sources: SourceKey[]) => void; onSettings: () => void; onClose: () => void };
+// `onPlan`: null while an answer is being written
+type AddProps = { access: Access; hasHealth: boolean; usage: AssistantUsage; chosen: SourceKey[]; onChange: (sources: SourceKey[]) => void; onSettings: () => void; onPlan: ((text: string, sources: SourceKey[]) => void) | null; onClose: () => void };
 export const addSheet = (props: AddProps): SheetParts => ({ title: "Dodaj do rozmowy", body: <Add {...props} /> });
 
-function Add({ access, hasHealth, usage, chosen: before, onChange, onSettings, onClose }: AddProps) {
+const PLAN_DETAILS: Partial<Record<ChangeModule, string>> = { calendar: "bloki w wolnych godzinach", sport: "4 tygodnie biegania albo siłowni", food: "7 dni z Twoich przepisów" };
+
+function Add({ access, hasHealth, usage, chosen: before, onChange, onSettings, onPlan, onClose }: AddProps) {
   const [chosen, setChosen] = useState(before);
   const modules = offeredModules(access.accountModules);
   const offered = (Object.keys(SOURCES) as SourceKey[]).filter((key) => modules.includes(SOURCES[key].module) && (hasHealth || (key !== "sport" && key !== "sleep" && key !== "food")));
@@ -94,9 +102,36 @@ function Add({ access, hasHealth, usage, chosen: before, onChange, onSettings, o
     setChosen(next);
     onChange(next);
   };
-  const max = ASSISTANT_LIMITS[access.plan].question;
+  const { question: max, plan: maxPlans } = ASSISTANT_LIMITS[access.plan];
+  const left = Math.max(0, maxPlans - usage.plan);
+  const plans = PLANS.filter(({ module }) => modules.includes(module) && (hasHealth || module === "calendar"));
   return (
     <>
+      <View style={styles.headingRow}>
+        <Txt variant="heading" accessibilityRole="header" style={styles.heading}>
+          Ułóż plan
+        </Txt>
+        <Txt variant="secondary" color={colors.secondary}>{`zostało ${left} z ${maxPlans}`}</Txt>
+      </View>
+      <CardList inset={66}>
+        {plans.map(({ module, name, text, sources }) => {
+          const canChange = access.changeModules.includes(module);
+          const isOff = canChange && (left === 0 || !onPlan);
+          return (
+            <Row
+              key={module}
+              accessibilityState={{ disabled: isOff }}
+              disabled={isOff}
+              leading={<Tile look={SOURCE_LOOKS[module]} />}
+              title={name}
+              detail={canChange ? PLAN_DETAILS[module] : "Włącz zmiany w Ustawieniach"}
+              trailing={<ChevronRight size={18} color={colors.chevron} />}
+              onPress={() => (canChange ? onPlan?.(text, sources.filter((key) => access.sources.includes(key))) : onSettings())}
+            />
+          );
+        })}
+      </CardList>
+      {left === 0 && <Gray>{`Limit na ten miesiąc wykorzystany, od nowa ${onDay(usage.resetsOn)}.`}</Gray>}
       <Txt variant="heading" accessibilityRole="header" style={styles.heading}>
         Zawsze uwzględnij
       </Txt>
@@ -125,16 +160,35 @@ function Add({ access, hasHealth, usage, chosen: before, onChange, onSettings, o
   );
 }
 
-export const optionsSheet = ({ title, onSettings, onDelete }: { title: string; onSettings: () => void; onDelete: () => void }): SheetParts => ({
+// `returnsOn`: null when the assistant may not come back
+export const optionsSheet = ({ title, returnsOn, onReturn, onSettings, onDelete }: { title: string; returnsOn: ReturnDay | "never" | null; onReturn: () => void; onSettings: () => void; onDelete: () => void }): SheetParts => ({
   title,
   body: (
     <>
       <CardList>
+        {returnsOn && <SettingRow title="Kiedy wrócić" value={returnsOn === "never" ? "nie wraca" : returnsOn === "data" ? "gdy się uzbiera" : shortDay(returnsOn)} onPress={onReturn} />}
         <SettingRow title="Zgody i pamięć" detail="w Ustawieniach" onPress={onSettings} />
       </CardList>
       <CardList>
         <SettingRow title="Usuń rozmowę" titleColor={colors.danger} trailing={<Trash2 size={20} color={colors.danger} />} onPress={onDelete} />
       </CardList>
+    </>
+  ),
+});
+
+export const returnSheet = ({ today, returnsOn, onPick, onDrop }: { today: IsoDate; returnsOn: ReturnDay | undefined; onPick: (date: IsoDate) => void; onDrop: () => void }): SheetParts => ({
+  title: "Kiedy mam wrócić?",
+  subtitle: "Zapytam wtedy, jak poszło.",
+  body: (
+    <>
+      <View accessibilityRole="radiogroup">
+        <CardList>
+          {returnChoices(today).map(({ date, label, note }) => (
+            <Row key={date} accessibilityRole="radio" accessibilityState={{ checked: date === returnsOn }} title={label} detail={note} trailing={<RadioMark isOn={date === returnsOn} />} onPress={() => onPick(date)} />
+          ))}
+        </CardList>
+      </View>
+      {returnsOn && <Button kind="quiet" isGray label="Nie wracaj do tego" onPress={onDrop} />}
     </>
   ),
 });
@@ -194,6 +248,7 @@ const styles = StyleSheet.create({
   steps: { paddingHorizontal: 4 },
   step: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 34 },
   heading: { fontSize: 17, lineHeight: 22, paddingHorizontal: 4, fontFamily: fonts.bold },
+  headingRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingRight: 4 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   delete: { height: 50, borderRadius: 25, backgroundColor: "#fbe9e7", alignItems: "center", justifyContent: "center" },
   locked: { height: 44, borderRadius: 22, paddingHorizontal: 16, backgroundColor: colors.quiet, justifyContent: "center" },
