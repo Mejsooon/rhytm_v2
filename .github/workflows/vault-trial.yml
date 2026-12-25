@@ -1,0 +1,64 @@
+name: Vault trial
+on: push
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: mobile
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - &checkout
+        uses: actions/checkout@v4
+      - &pnpm
+        uses: pnpm/action-setup@v4
+        with: { package_json_file: mobile/package.json }
+      - &node
+        uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc }
+      - &install
+        run: pnpm install --frozen-lockfile
+      - run: pnpm exec expo prebuild --platform ios --no-install
+      - run: cd ios && pod install
+      - run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Rhytm.xcworkspace -scheme Rhytm -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcode.log" 2>&1 || { grep -E "error:|FAILED" "$RUNNER_TEMP/xcode.log" | head -40; tail -40 "$RUNNER_TEMP/xcode.log"; exit 1; }
+      - run: |
+          ID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][-1].udid')
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/Build/Products/Release-iphonesimulator/Rhytm.app
+          xcrun simctl launch --console-pty "$ID" pl.rhytm.app > "$RUNNER_TEMP/app.log" 2>&1 &
+          for i in $(seq 60); do grep -q "TRIAL END" "$RUNNER_TEMP/app.log" && break; sleep 2; done
+          xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/screen.png"
+          grep "TRIAL" "$RUNNER_TEMP/app.log" || tail -80 "$RUNNER_TEMP/app.log"
+          grep -q "TRIAL END good" "$RUNNER_TEMP/app.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ios, path: "${{ runner.temp }}/screen.png", if-no-files-found: ignore }
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - *install
+      - run: pnpm exec expo prebuild --platform android --no-install
+      - run: cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --console=plain -q
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          cat > trial.sh <<'S'
+          adb install android/app/build/outputs/apk/release/app-release.apk
+          adb logcat -c
+          adb shell monkey -p pl.rhytm.app 1
+          for i in $(seq 60); do adb logcat -d | grep -q "TRIAL END" && break; sleep 2; done
+          adb logcat -d | grep "TRIAL" || adb logcat -d | grep -E "AndroidRuntime|ReactNative|linker|DEBUG" | tail -80
+          adb logcat -d | grep -q "TRIAL END good"
+          S
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, arch: x86_64, target: google_apis, working-directory: mobile, script: bash trial.sh }
