@@ -232,7 +232,7 @@ test("a question without a connection fails and signs nobody out", async () => {
 
 test("a code from Google opens a session only with the half kept on this phone, and only once", async () => {
   const { providerPage, openWithCode, currentAccount } = load();
-  expect(await openWithCode("from-a-stranger")).toBe(false);
+  expect(await openWithCode("from-a-stranger")).toBeNull();
   expect(calls).toEqual([]);
 
   const page = new URL(await providerPage("google", "pl.rhytm.app://konto"));
@@ -255,4 +255,17 @@ test("a refused code signs nobody in", async () => {
   replies.refresh = [400, { error_code: "bad_code_verifier" }];
   expect(await openWithCode("code")).toBe(false);
   expect(currentAccount()).toEqual({ status: "out" });
+});
+
+test("a late code does not replace the account that was opened meanwhile, and signing out forgets it", async () => {
+  const { providerPage, openWithCode, openSession, signOut, currentAccount } = load();
+  await providerPage("google", "pl.rhytm.app://konto");
+  const late = openWithCode("late");
+  await openSession({ ok: true, accessToken: FRESH, refreshToken: "mail" });
+  await late;
+  expect(currentAccount()).toMatchObject({ status: "in" });
+  expect(calls.filter(({ path }) => path === "/api/telefon")).toHaveLength(1);
+  await providerPage("google", "pl.rhytm.app://konto");
+  await signOut();
+  expect(await openWithCode("later")).toBeNull();
 });

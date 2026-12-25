@@ -2,7 +2,7 @@ import { finishWithCode, signInWith } from "./provider";
 
 const mockOpen = jest.fn();
 const mockOn = jest.fn(async (_: string) => true);
-const mockWithCode = jest.fn(async (_: string) => true);
+const mockWithCode = jest.fn(async (_: string): Promise<boolean | null> => true);
 const mockWithApple = jest.fn(async (..._: string[]) => true);
 const mockApple = jest.fn();
 let mockEnvironment = "standalone";
@@ -57,4 +57,12 @@ test("nothing opens where it could not come back, or while the provider is off",
   mockEnvironment = "storeClient";
   expect(await signInWith("google")).toMatch(/tylko w pełnej wersji/);
   expect(mockOpen).not.toHaveBeenCalled();
+});
+
+test("a refusal with a reason is not taken for a change of mind, and a second tap waits for the first", async () => {
+  mockOpen.mockResolvedValue({ type: "success", url: "pl.rhytm.app://konto?error=access_denied&error_code=user_banned" });
+  const [first, second] = await Promise.all([signInWith("google"), signInWith("google")]);
+  expect(first).toMatch(/^Nie udało się/);
+  expect(second).toBeNull();
+  expect(mockOpen).toHaveBeenCalledTimes(1);
 });
