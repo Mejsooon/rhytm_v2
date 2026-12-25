@@ -147,12 +147,14 @@ function Content({ loaded, refresh, children }: { loaded: LearnData; refresh: ()
   const data = useMemo(() => ({ ...loaded, goalHours, bookGoal: goal }), [loaded, goalHours, goal]);
 
   const latestData = useLatest(data);
-  // With the values from the newest copy
-  const edit = <Item extends { id: string }>(listOf: (now: LearnData) => Item[], item: Item, open: (now: Item) => void) =>
+  // With the values from the newest copy, unless something else was opened in the meantime
+  const edit = <Item extends { id: string }>(listOf: (now: LearnData) => Item[], item: Item, open: (now: Item) => void) => {
+    const from = latestId();
     actions.whenFresh(() => {
-      const now = listOf(latestData()).find(({ id }) => id === item.id);
+      const now = latestId() === from && listOf(latestData()).find(({ id }) => id === item.id);
       if (now) open(now);
     });
+  };
 
   const value: Value = {
     data,

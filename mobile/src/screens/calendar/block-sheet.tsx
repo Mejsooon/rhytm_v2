@@ -97,7 +97,7 @@ function BlockBody({ data, calendar, actions, block, occurrence, onEnd, onPick, 
       )}
       <Tasks data={data} calendar={calendar} actions={actions} block={block} isAhead={isAhead} />
       <CardList inset={48}>
-        {project && <Row key="project" isPlain title={project.title} leading={<View style={[styles.project, { backgroundColor: projectColor(project) }]} />} trailing={<Go text="projekt" />} onPress={() => notYet("Projekty")} />}
+        {project && <Row key="project" isPlain title={project.title} leading={<View style={[styles.project, { backgroundColor: projectColor(project) }]} />} trailing={<Go text="projekt" />} onPress={() => notYet("Projekty", project.id)} />}
         {canPick && <ActionRow key="pick" label="Dodaj zadania z projektu" Icon={ListPlus} onPress={() => onPick(block)} />}
         <ActionRow key="edit" label="Edytuj" Icon={Pencil} onPress={() => occurrence && onEdit(occurrence)} />
         {status !== "done" && <ActionRow key="move" label="Przenieś na inny termin" Icon={CalendarClock} onPress={() => onEnd("move", block)} />}

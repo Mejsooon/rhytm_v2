@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { type ReactNode, useState } from "react";
+import { Keyboard, StyleSheet, View } from "react-native";
 
 import { colors } from "~/theme";
 
@@ -7,6 +7,16 @@ import { Dot } from "./card";
 import { RadioMark } from "./choices";
 import { Press } from "./press";
 import { Txt } from "./text";
+
+// Only one row is open, and the keyboard gives way to it
+export function useFold(first: string | null = null) {
+  const [open, setOpen] = useState(first);
+  const toggle = (row: string) => () => {
+    Keyboard.dismiss();
+    setOpen(open === row ? null : row);
+  };
+  return { open, setOpen, toggle };
+}
 
 // Rows of a form: a value in a gray box, which opens what changes it
 export function ValueRow({ label, value, isOpen, isInner, onPress }: { label: string; value: string; isOpen: boolean; isInner?: boolean; onPress: () => void }) {

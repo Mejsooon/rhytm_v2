@@ -131,7 +131,7 @@ export function planDays({ days }: Pick<BlockPlan, "days">): string {
 export const planText = (plan: BlockPlan, clock: Clock) => `${planDays(plan)}, ${clockText(plan.startMin, clock)}`;
 export const planSpan = (plan: BlockPlan, { today, nowMin, clock }: LearnData, isActive: boolean) =>
   `${capital(planDays(plan))}, ${spanText(plan.startMin, plan.durationMin, clock)}, ${hoursText(plan.days.length * plan.durationMin)} tygodniowo, ${isActive ? `od ${dateText(firstPlanDay(plan, today, nowMin), today)}` : "od startu kursu"}`;
-export function clashText(plan: BlockPlan, busy: BusySlot[], { today, clock }: LearnData): string | null {
+export function clashText(plan: BlockPlan, busy: BusySlot[], { today, clock }: Pick<LearnData, "today" | "clock">): string | null {
   const hits = planHits(plan, busy, today).map(({ day, title }) => {
     const slot = busy.find((one) => one.title === title && weekdayOf(one.day) === day && one.startMin < plan.startMin + plan.durationMin && one.endMin > plan.startMin);
     return `${capital(weekdayShortOf(day))}${slot ? ` ${spanText(slot.startMin, slot.endMin - slot.startMin, clock)}` : ""} zajmuje „${title}”.`;

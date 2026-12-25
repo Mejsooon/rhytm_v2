@@ -8,7 +8,7 @@ import { StyleSheet, View } from "react-native";
 import { Card, CardList, Row } from "~/components/card";
 import { RadioMark, TimeWheel } from "~/components/choices";
 import { Field } from "~/components/field";
-import { Expandable } from "~/components/form-rows";
+import { Expandable, useFold } from "~/components/form-rows";
 import { Press } from "~/components/press";
 import type { SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
@@ -18,7 +18,6 @@ import { BigField } from "~/screens/sport/look";
 import { clockText } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
 
-import { useFold } from "./course-sheets";
 import { type HabitDraft, readHabit } from "./form-model";
 import { CourseTile, Form, Go, Quiet } from "./look";
 import { certificates, dateText, type Sort, SORTS } from "./model";

@@ -11,6 +11,7 @@ import type { CallResult } from "~/api/call";
 import { run } from "~/auth/session";
 import { useToast } from "~/components/toast";
 import { useSend } from "~/data/use-send";
+import { useSettle } from "~/data/use-settle";
 import type { HabitInput } from "~/screens/habits/form-model";
 import { clockText } from "~/screens/today/words";
 
@@ -25,14 +26,8 @@ export function useLearnActions(data: LearnData, refresh: () => Promise<void>, o
   const toast = useToast();
   const { send, submit } = useSend(refresh, "Nie wiadomo, czy to się zapisało. Sprawdź w Nauce.", (result) => "limit" in result && result.limit !== undefined && onFull(result.limit as LimitKind));
 
-  // Until the new copy comes, a form would open with the old values and write them back
-  const settling = useRef<Promise<unknown> | null>(null);
-  const settle = (change: Promise<unknown>) => {
-    settling.current = change;
-    return change.finally(() => {
-      if (settling.current === change) settling.current = null;
-    });
-  };
+  const { settle, whenFresh } = useSettle();
+  const checking = useRef(new Set<string>());
 
   const undoing: ReturnType<typeof useSend>["undoing"] = (ask, onUndone) => void settle(send(ask, onUndone, { waits: true }));
 
@@ -62,7 +57,7 @@ export function useLearnActions(data: LearnData, refresh: () => Promise<void>, o
     }, { onFresh: onSaved }));
 
   return {
-    whenFresh: (open: () => void) => void (settling.current ? settling.current.finally(open) : open()),
+    whenFresh,
     setLearnGoal: (hours: number) => send(() => run("setLearnGoal", hours), undefined, { waits: true, noRetry: true }),
     setBookGoal: (count: number) => send(() => run("setBookGoal", count), undefined, { waits: true, noRetry: true }),
 
@@ -103,7 +98,11 @@ export function useLearnActions(data: LearnData, refresh: () => Promise<void>, o
         },
         { once: input.id === null, onFresh: onSaved },
       )),
-    checkTerm: ({ id, name, done }: Term) => submit(() => run("setTermDone", id, !done), () => toast(`${done ? "Cofnięto" : "Odhaczono"}: ${name}`, () => undoing(() => run("setTermDone", id, done)))),
+    checkTerm({ id, name, done }: Term) {
+      if (checking.current.has(id)) return;
+      checking.current.add(id);
+      return send(() => run("setTermDone", id, !done), () => toast(`${done ? "Cofnięto" : "Odhaczono"}: ${name}`, () => undoing(() => run("setTermDone", id, done))), { waits: true }).finally(() => checking.current.delete(id));
+    },
     removeTerm: ({ id, name }: Term, onSaved: () => void) =>
       submit(
         () => run("deleteTerm", id),

@@ -46,14 +46,29 @@ export function useSend(refresh: () => Promise<void>, lostAnswer: string, onRefu
   }
 
   const isSubmitting = useRef(false);
-  // A second tap on the same button is dropped, and any other change waits for the one being saved
+  // A second tap on the same button is dropped, and any other change waits for the one being saved. With `onFresh` the
+  // button is there until the new copy comes.
   const submit: typeof send = async (ask, onSaved, how) => {
     if (isSubmitting.current) return false;
     isSubmitting.current = true;
+    // Once: by the end another one may be on its way
+    let isFree = false;
     const free = () => {
-      isSubmitting.current = false;
+      if (!isFree) isSubmitting.current = false;
+      isFree = true;
     };
-    return send(() => ask().finally(free), onSaved, { ...how, waits: true }).finally(free);
+    const own = () =>
+      ask().then(
+        (answer) => {
+          if (!how?.onFresh || !isSaved(answer)) free();
+          return answer;
+        },
+        (error) => {
+          free();
+          throw error;
+        },
+      );
+    return send(own, onSaved, { ...how, waits: true }).finally(free);
   };
 
   const undoing = <Result extends Reply>(ask: () => Promise<CallResult<Result>>, onUndone?: () => void) => void send(ask, onUndone, { waits: true });

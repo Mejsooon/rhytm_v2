@@ -37,8 +37,12 @@ import { savePhotoBytes } from "@/features/settings/avatar-bytes";
 import { loadAccountSettings } from "@/features/settings/load-settings";
 import { emptyTrash } from "@/features/settings/trash-actions";
 import { TRASH_KINDS } from "@/features/settings/trash-model";
+import { deleteArea, saveArea, undoDeleteArea } from "@/features/projects/area-actions";
 import { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
-import { blockTasksSchema, blockTasksUndoSchema } from "@/features/projects/schemas";
+import { loadProjects } from "@/features/projects/load-projects";
+import { addProject, changeProject, loadProjectBusy, planAttention, undoProject } from "@/features/projects/project-actions";
+import { areaInputSchema, areaUndoSchema, blockTasksSchema, blockTasksUndoSchema, projectChangeSchema, projectInputSchema, projectUndoSchema, slotsSchema, taskInputSchema, taskSeenSchema, taskStatusSchema } from "@/features/projects/schemas";
+import { deleteTask as deleteProjectTask, setTaskStatus } from "@/features/projects/task-actions";
 import {
   addTransaction,
   deleteCategory as deleteMoneyCategory,
@@ -75,6 +79,7 @@ import type { PhoneAccount } from "./check-phone";
 import type { AccountStage, PhoneFunctions } from "./contract";
 import { loadPhoneHabits } from "./habits";
 import { changeCourseAtOnce, undoCourseAtOnce } from "./learn";
+import { loadProjectHistory, saveProjectTask, undoProjectTask } from "./projects";
 import { loadPhoneModules } from "./modules";
 import { searchPhone } from "./search";
 import { loadPhoneSettings } from "./settings";
@@ -85,6 +90,20 @@ import { loadPhoneSport } from "./sport";
 import { savePhoneWorkout, workoutSchema } from "./workout";
 import { loadPhoneToday } from "./today";
 import { loadPhoneTrash, removeForever, restoreFromTrash, undoRestore } from "./trash";
+
+const jsonOf = (schema: z.ZodType) => z.json().refine((value) => schema.safeParse(value).success);
+const projectTaskSchema = z.strictObject({
+  id: idSchema.nullable(),
+  projectId: idSchema,
+  task: taskInputSchema.omit({ block: true }),
+  seen: taskSeenSchema.nullable(),
+  place: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("same") }),
+    z.strictObject({ kind: z.literal("none") }),
+    z.strictObject({ kind: z.literal("new"), slot: taskInputSchema.shape.block.unwrap() }),
+    z.strictObject({ kind: z.literal("pin"), blockId: idSchema, date: isoDateSchema }),
+  ]),
+});
 
 export type PhoneFunction<Args extends unknown[] = unknown[], Result = unknown> = {
   // Account stages in which the function may run
@@ -264,6 +283,20 @@ export const PHONE_FUNCTIONS: PhoneList = {
   restoreGenre: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => restoreGenre(id) },
   showTodayRenewals: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on]) => setTodayRenewals(on) },
   showRenewals: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on], { supabase, userId }) => showRenewals(supabase, userId, on) },
+  projects: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadProjects(supabase, userId) },
+  projectHistory: { stages: ["active"], args: z.tuple([idSchema]), run: ([id], { supabase, userId }) => loadProjectHistory(supabase, userId, id) },
+  projectBusy: { stages: ["active"], args: z.tuple([idSchema.nullable()]), run: ([id]) => loadProjectBusy(id ?? undefined) },
+  addProject: { stages: ["active"], args: z.tuple([projectInputSchema]), run: ([input]) => addProject(input) },
+  changeProject: { stages: ["active"], args: z.tuple([idSchema, projectChangeSchema, z.string().max(40), z.number().int().min(0).max(10_000).optional()]), run: ([id, change, seenUpdatedAt, acceptLost]) => changeProject(id, change, seenUpdatedAt, acceptLost) },
+  undoProject: { stages: ["active"], args: z.tuple([jsonOf(projectUndoSchema)]), run: ([undo]) => undoProject(undo) },
+  planAttention: { stages: ["active"], args: z.tuple([idSchema, slotsSchema]), run: ([id, slots]) => planAttention(id, slots) },
+  saveProjectTask: { stages: ["active"], args: z.tuple([projectTaskSchema]), run: ([input]) => saveProjectTask(input) },
+  undoProjectTask: { stages: ["active"], args: z.tuple([z.strictObject({ project: jsonOf(projectUndoSchema.nullable()), blockTasks: blockTasksUndoSchema.nullable() })]), run: ([undo]) => undoProjectTask(undo) },
+  setProjectTaskStatus: { stages: ["active"], args: z.tuple([idSchema, taskStatusSchema]), run: ([id, status]) => setTaskStatus(id, status) },
+  deleteProjectTask: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteProjectTask(id) },
+  saveArea: { stages: ["active"], args: z.tuple([areaInputSchema]), run: ([input]) => saveArea(input) },
+  deleteArea: { stages: ["active"], args: z.tuple([idSchema, idSchema.nullable()]), run: ([id, to]) => deleteArea(id, to) },
+  undoDeleteArea: { stages: ["active"], args: z.tuple([jsonOf(areaUndoSchema)]), run: ([undo]) => undoDeleteArea(undo) },
   markMissed: { stages: ["active"], args: z.tuple([sportTargetSchema, skipReasonSchema.nullable()]), run: ([target, reason]) => markMissed(target, reason) },
   restoreToPlan: { stages: ["active"], args: z.tuple([idSchema]), run: ([sessionId]) => restoreToPlan(sessionId) },
   extendRun: { stages: ["active"], args: z.tuple([idSchema, runDistanceSchema]), run: ([sessionId, km]) => extendRun(sessionId, km) },
