@@ -7,6 +7,8 @@ import type { AccountStage, PhoneFunctions, PhoneSession } from "@/features/phon
 
 import { AGENT, APP_HEADERS, call, type CallResult, ORIGIN, requireUpdate } from "~/api/call";
 
+import { forgetFaceKey } from "~/vault/face-key";
+
 import { removeSharedFiles, storage } from "./storage";
 
 // Public by design, the web sends the same key to every browser. RLS guards the data.
@@ -70,7 +72,7 @@ let leaving: Promise<void> = Promise.resolve();
 async function forget(keepChanges: boolean) {
   const saved = await storage.getItem(SESSION).catch(() => null);
   removeSharedFiles();
-  await Promise.allSettled([storage.removeItem(SESSION), storage.removeItem(ACCOUNT), storage.removeItem(VERIFIER), storage.removeAll("screen-"), ...(keepChanges ? [] : [storage.removeAll("changes-"), storage.removeAll("workouts-")])]);
+  await Promise.allSettled([storage.removeItem(SESSION), storage.removeItem(ACCOUNT), storage.removeItem(VERIFIER), storage.removeAll("screen-"), storage.removeAll("vault-"), forgetFaceKey(), ...(keepChanges ? [] : [storage.removeAll("changes-"), storage.removeAll("workouts-")])]);
   // The server hears about it when it can. Nobody waits for that.
   if (saved) void auth.admin.signOut((JSON.parse(saved) as { access_token: string }).access_token, "local").catch(() => {});
 }

@@ -30,6 +30,7 @@ import { Losses } from "~/screens/changes/losses";
 import { ErrorScreen } from "~/screens/help/error";
 import { Update } from "~/screens/update";
 import { colors } from "~/theme";
+import { watchVault } from "~/vault/vault";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -50,7 +51,7 @@ export default function RootLayout() {
   useEffect(() => {
     void startSession();
     void removeOldScreens();
-    const stops = [watchNetwork(), watchChanges(), watchWorkouts(), watchApp(), watchPush(), watchStartView()];
+    const stops = [watchNetwork(), watchChanges(), watchWorkouts(), watchApp(), watchPush(), watchStartView(), watchVault()];
     return () => stops.forEach((stop) => stop());
   }, []);
 

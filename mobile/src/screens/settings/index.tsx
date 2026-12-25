@@ -25,6 +25,7 @@ import { Txt } from "~/components/text";
 import { useToast } from "~/components/toast";
 import { useSignOut } from "~/screens/changes/sign-out";
 import { colors, shadow } from "~/theme";
+import { useVault } from "~/vault/vault";
 
 import { Avatar } from "./avatar";
 import { useSettings } from "./provider";
@@ -43,6 +44,7 @@ export function SettingsScreen() {
   const { signOut, question, hasUnsent } = useSignOut();
   const { show, close, sheet } = useSheet();
   const { status } = useThisPhone(data.notifications.devices, refresh);
+  const vault = useVault();
   const { name } = data.profile;
   const email = account.status === "in" ? account.email : "";
   const full = data.fullLimits.length > 0 ? `${data.fullLimits.slice(0, 2).join(" i ")}${data.fullLimits.length > 2 ? ` i ${data.fullLimits.length - 2} inne` : ""} na limicie` : undefined;
@@ -87,7 +89,7 @@ export function SettingsScreen() {
           {row("Powiadomienia", Bell, "pink", "/moduly/ustawienia/powiadomienia", { value: PUSH_TEXT[status] })}
           {row("Kalendarz", CalendarDays, "blue", "/moduly/ustawienia/kalendarz")}
           {data.assistant && row("Asystent", Sparkles, "gray", "/moduly/ustawienia/asystent", { value: data.assistant.hasConsent ? undefined : "bez zgody" })}
-          {row("Sejf", LockKeyhole, "sea", "/moduly/ustawienia/sejf")}
+          {row("Sejf", LockKeyhole, "sea", "/moduly/ustawienia/sejf", { value: vault.status === "unlocked" ? "odblokowany" : vault.status === "locked" ? "zablokowany" : undefined })}
         </Group>
         <Group inset={INSET}>
           {row("Konto i bezpieczeństwo", UserRound, "green", "/moduly/ustawienia/konto")}

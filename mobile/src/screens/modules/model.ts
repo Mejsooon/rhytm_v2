@@ -162,9 +162,10 @@ export function tileOf(key: TileKey, { tiles, hasHealth, timezone, clock }: Pick
   }
 }
 
-export function vaultText(vault: PhoneModules["vault"]): string {
-  if (!vault) return "sejf zablokowany";
-  return vault.isSet ? `sejf zablokowany, ${plPlural(vault.entries, "wpis", "wpisy", "wpisów")}` : "ustaw hasło główne sejfu";
+export function vaultText(vault: PhoneModules["vault"], isUnlocked: boolean): string {
+  const state = isUnlocked ? "sejf odblokowany" : "sejf zablokowany";
+  if (!vault) return state;
+  return vault.isSet ? `${state}, ${plPlural(vault.entries, "wpis", "wpisy", "wpisów")}` : "ustaw hasło główne sejfu";
 }
 
 export const QUICK_ACTIONS = [

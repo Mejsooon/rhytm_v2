@@ -6,6 +6,7 @@ import { StyleSheet, TextInput, View } from "react-native";
 import { CONSENT_TEXT } from "@/features/health/consent";
 import type { PhoneAccountSettings } from "@/features/phone/contract";
 import { deletionDate } from "@/features/settings/deletion-date";
+import { MASTER_MIN_STRENGTH } from "@/features/vault/strength";
 import { PASSWORD_MIN_LENGTH, passwordStrength } from "@/lib/auth/password-rules";
 
 import { run, signOut } from "~/auth/session";
@@ -113,7 +114,7 @@ function Account({ account, refresh }: { account: PhoneAccountSettings; refresh:
     show({
       title: "Hasło do konta",
       subtitle: "Nie otwiera sejfu. Po zmianie wylogujemy inne urządzenia.",
-      body: <PasswordForm email={account.email} onSave={async (input) => {
+      body: <PasswordForm scoreOf={(next) => passwordStrength(next, account.email)} onSave={async (input) => {
         // The sheet stays open after a wrong password, so nothing has to be typed again
         const answer = await run("changePassword", input).catch(() => null);
         if (!answer || (!answer.ok && answer.code === "offline")) return LOST;
@@ -237,15 +238,20 @@ const STRENGTH = [
 ];
 type Passwords = { current: string; next: string; repeat: string };
 
-function PasswordForm({ email, onSave }: { email: string; onSave: (input: Passwords) => Promise<string | null> }) {
+const MASTER_MIN_LENGTH = 12;
+const MASTER_LABELS = ["", "średnie", "średnie", "mocne", "bardzo mocne"];
+
+// `isMaster`: the one that opens the vault
+export function PasswordForm({ isMaster, scoreOf, onSave }: { isMaster?: boolean; scoreOf: (password: string) => 0 | 1 | 2 | 3 | 4; onSave: (input: Passwords) => Promise<string | null> }) {
+  const min = isMaster ? MASTER_MIN_LENGTH : PASSWORD_MIN_LENGTH;
   const [input, setInput] = useState<Passwords>({ current: "", next: "", repeat: "" });
   const [isShown, setShown] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const missing = PASSWORD_MIN_LENGTH - input.next.length;
-  const score = missing > 0 ? (input.next ? 1 : 0) : passwordStrength(input.next, email);
-  const hint = !input.next ? `co najmniej ${PASSWORD_MIN_LENGTH} znaków` : missing > 0 ? `za krótkie, brakuje ${missing} ${missing === 1 ? "znaku" : "znaków"}` : STRENGTH[score].label;
-  const problem = !input.current ? "Wpisz obecne hasło" : missing > 0 ? `Nowe hasło: co najmniej ${PASSWORD_MIN_LENGTH} znaków` : input.next === input.current ? "Nowe hasło musi być inne" : input.repeat !== input.next ? "Powtórz nowe hasło" : null;
+  const missing = min - input.next.length;
+  const score = missing > 0 ? (input.next ? 1 : 0) : Math.max(1, scoreOf(input.next));
+  const hint = !input.next ? `co najmniej ${min} znaków` : missing > 0 ? `za krótkie, brakuje ${missing} ${missing === 1 ? "znaku" : "znaków"}` : isMaster ? MASTER_LABELS[score] : STRENGTH[score].label;
+  const problem = !input.current ? "Wpisz obecne hasło" : missing > 0 ? `Nowe hasło: co najmniej ${min} znaków` : input.next === input.current ? "Nowe hasło musi być inne" : isMaster && score < MASTER_MIN_STRENGTH ? "Za słabe, potrzebne „mocne”" : input.repeat !== input.next ? "Powtórz nowe hasło" : null;
 
   const field = (key: keyof Passwords, label: string) => (
     <TextInput
@@ -260,8 +266,9 @@ function PasswordForm({ email, onSave }: { email: string; onSave: (input: Passwo
       secureTextEntry={!isShown}
       autoCapitalize="none"
       autoCorrect={false}
-      autoComplete={key === "current" ? "current-password" : "new-password"}
-      maxLength={200}
+      autoComplete={isMaster ? "off" : key === "current" ? "current-password" : "new-password"}
+      importantForAutofill={isMaster ? "no" : "auto"}
+      maxLength={isMaster ? undefined : 200}
       style={styles.input}
     />
   );
