@@ -883,7 +883,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   </sc-if>
 
   <!-- wspólne okno „Wybierz termin”: Przenieś i Duplikuj -->
-  <sc-if value="{{slOn}}" hint-placeholder-val="{{false}}"><dc-import name="CMPickSlot" mode="{{slMode}}" clash="{{slClash}}" item="{{slItem}}" on-close="{{closeSl}}" on-pick="{{slPick}}" hint-size="0,0"></dc-import></sc-if>
+  <sc-if value="{{slOn}}" hint-placeholder-val="{{false}}"><dc-import name="CMPickSlot" mode="{{slMode}}" clash="{{slClash}}" full="{{slFull}}" item="{{slItem}}" on-close="{{closeSl}}" on-pick="{{slPick}}" hint-size="0,0"></dc-import></sc-if>
 
   <!-- shadcn Dialog: Nowa kategoria -->
   <sc-if value="{{cdOn}}" hint-placeholder-val="{{false}}">
@@ -927,7 +927,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 <dc-import name="CMAsk" on="{{akOn}}" limit="{{akLim}}" demo="{{akDemo}}" act="{{akAct}}" on-act="{{akDo}}" on-toggle="{{akTog}}" hint-size="0,0"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["week","day","month","agenda"],"default":"week"},"open":{"editor":"select","options":["","entry","newblock","scope","category","renewal","delete","project","trip","tasks","block","workout","duplicate","move","clash"],"default":""},"nohealth":{"editor":"boolean","default":false},"ask":{"editor":"enum","options":["","on","act"],"default":""},"askAt":{"editor":"string","default":""},"demo":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["week","day","month","agenda"],"default":"week"},"open":{"editor":"select","options":["","entry","newblock","scope","category","renewal","delete","project","trip","tasks","block","workout","duplicate","move","clash","full"],"default":""},"nohealth":{"editor":"boolean","default":false},"ask":{"editor":"enum","options":["","on","act"],"default":""},"askAt":{"editor":"string","default":""},"demo":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   _cuRun() {
     if (typeof document === 'undefined') return;
@@ -992,7 +992,7 @@ class Component extends DCLogic {
       category: { bd: NEWB, cd: { name: 'Angielski', color: '#be185d', fromBd: true } },
       renewal: { rn: { i: 0 } },
       trip: { tw: 1 },
-      block: { open: 'b5' }, workout: { open: 'w3' }, duplicate: { sl: { mode: 'dup', id: 'b5' } }, move: { sl: { mode: 'move', id: 'b5' } }, clash: { sl: { mode: 'move', id: 'w2', clash: true } },
+      block: { open: 'b5' }, workout: { open: 'w3' }, duplicate: { sl: { mode: 'dup', id: 'b5' } }, move: { sl: { mode: 'move', id: 'b5' } }, clash: { sl: { mode: 'move', id: 'w2', clash: true } }, full: { sl: { mode: 'dup', id: 'b5', full: true } },
       tasks: { open: 'c2', pkt: { id: 'c2', sel: { t15: true, t16: true } } },
       delete: { del: { f3: true }, toast: 'Usunięto „Fryzjer”', last: { del: {} } }
     };
@@ -1601,7 +1601,7 @@ class Component extends DCLogic {
       enOn, EN, hcYes: !NH, popOn, O, closePop: () => set({ open: null, pkt: null, adV: '' }), closeMo: () => set({ mo: null }),
       rnWeek, RN, closeRn: () => set({ rn: null }),
       newBlock: () => openNew(TW ? DN[0] : 17, 17, 18),
-      slOn: !!slB, slMode: slB ? st.sl.mode : 'move', slClash: !!(st.sl && st.sl.clash), slItem: slB ? { t: slB.t, d: 16 + slB.d, s: slB.s, e: slB.e, wo: !!slB.wo, rec: !!slB.rec && !slB.wo } : null, closeSl: () => set({ sl: null }),
+      slOn: !!slB, slMode: slB ? st.sl.mode : 'move', slClash: !!(st.sl && st.sl.clash), slFull: !!(st.sl && st.sl.full), slItem: slB ? { t: slB.t, d: 16 + slB.d, s: slB.s, e: slB.e, wo: !!slB.wo, rec: !!slB.rec && !slB.wo } : null, closeSl: () => set({ sl: null }),
       slPick: (r) => { const d = r.d - 16, o = { d, dom: r.d, s: r.s, e: r.e }; set(st.sl.mode === 'dup'
         ? { sl: null, added: added.concat({ ...slB, ...o, id: 'dup' + Date.now(), st: 'plan', rec: false, one: true, tasks: slB.tasks.map((t) => ({ ...t, d: false })) }), toast: 'Skopiowano „' + slB.t + '” na ' + r.t, last: snap() }
         : { sl: null, mv: Object.assign({}, mv, { [slB.id]: o }), toast: '„' + slB.t + '” przeniesiony na ' + r.t, last: snap() }); },

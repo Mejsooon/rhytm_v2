@@ -64,9 +64,11 @@ export function SlotDialog({
   const [submitting, setSubmitting] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
 
-  const firstWeek = weekOf(from ?? initial?.date ?? item.date);
-  // While a free day is being searched there is nothing to show yet
-  const slot = picked ?? (from === null || loaded[firstWeek] !== undefined ? firstSlot(item, from, loaded[firstWeek] ?? []) : null);
+  // A copy opens on the week of its original, unless that day has passed
+  const firstWeek = weekOf(duplicate && item.date >= today ? item.date : (from ?? initial?.date ?? item.date));
+  const ready = from === null || loaded[firstWeek] !== undefined;
+  // null while a free day is being searched, and when a copy has none in its week
+  const slot = picked ?? (ready ? firstSlot(item, from, loaded[firstWeek] ?? [], duplicate ? addDays(firstWeek, 6) : undefined) : null);
   const shownWeek = week ?? (slot ? weekOf(slot.date) : firstWeek);
   const days = Array.from({ length: 7 }, (_, i) => addDays(shownWeek, i));
   const busyOf = (from: IsoDate) => loaded[from] ?? loaded[addDays(from, -7)];
@@ -105,9 +107,9 @@ export function SlotDialog({
   const scrolled = useRef(false);
   function attachScroller(el: HTMLDivElement | null) {
     scroller.current = el;
-    if (!el || !slot || scrolled.current) return;
+    if (!el || scrolled.current) return;
     scrolled.current = true;
-    el.scrollTop = (Math.min(480, Math.max(0, slot.startMin - 300)) / 60) * HOUR - 6;
+    el.scrollTop = (Math.min(480, Math.max(0, (slot ?? item).startMin - 300)) / 60) * HOUR - 6;
   }
 
   const pointAt = (e: MouseEvent<HTMLElement>, date: IsoDate): Slot => {
@@ -135,9 +137,11 @@ export function SlotDialog({
   function type(text: string) {
     setTyped(text);
     const min = parseSlotTime(text);
-    if (min === null || min > typedLimit || !slot) return;
-    setPicked({ ...slot, startMin: min });
-    setWeek(weekOf(slot.date));
+    if (min === null || min > typedLimit) return;
+    // With nothing picked yet, the typed time goes to the first day on screen that can still take it
+    const date = slot?.date ?? days.find((d) => !isPast({ date: d, startMin: min }, now)) ?? days[6];
+    setPicked({ date, startMin: min });
+    setWeek(weekOf(date));
   }
 
   const typedMin = typed === null ? null : parseSlotTime(typed);
@@ -152,7 +156,9 @@ export function SlotDialog({
       ? `Masz już „${clash.title}” (${clockText(clash.startMin, clock)}–${clockText(clash.endMin, clock)}). Możesz zapisać mimo to.`
       : known === null || (known === undefined && loaded[shownWeek] === null)
         ? "Nie udało się wczytać zajętych terminów."
-        : "");
+        : ready && !slot
+          ? "Kliknij miejsce w kalendarzu albo wpisz godzinę."
+          : "");
   const span = (s: Slot) => `${clockText(s.startMin, clock)}–${clockText(s.startMin + item.durationMin, clock)}`;
 
   async function save() {
@@ -319,14 +325,14 @@ export function SlotDialog({
               inputMode="numeric"
               aria-label="Godzina startu"
               aria-invalid={typedError !== ""}
-              disabled={!slot}
+              disabled={!ready}
               value={(preview ? null : typed) ?? (shown ? hhmm(shown.startMin) : "")}
               onChange={(e) => type(e.target.value)}
               className="h-9 w-[76px] rounded-md border border-black/10 bg-white px-2.5 font-mono text-sm text-[#18181b] outline-none focus-visible:shadow-focus"
             />
           </label>
           <span className="font-mono text-[13px] text-[#52525b] tabular-nums">{shown && `do ${clockText(shown.startMin + item.durationMin, clock)}`}</span>
-          <span role="status" className="min-w-0 flex-1 pl-3.5 text-[13px] leading-[18px] text-[#8a4b08]">
+          <span role="status" className={cn("min-w-0 flex-1 pl-3.5 text-[13px] leading-[18px]", slot || known === undefined ? "text-[#8a4b08]" : "text-[#52525b]")}>
             {message}
           </span>
           <Button type="button" variant="outline" className="border-black/10" onClick={onClose}>

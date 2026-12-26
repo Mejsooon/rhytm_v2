@@ -27,9 +27,16 @@ describe("starting slot", () => {
 
   it("skips days with that time taken, also by something from before midnight", () => {
     expect(firstSlot(item(), "2026-11-19", [busy("2026-11-19", 1080, 1140)])).toEqual({ date: "2026-11-20", startMin: 1110 });
-    expect(firstSlot(item({ startMin: 0 }), "2026-11-19", [busy("2026-11-18", 1380, 1470)]).date).toBe("2026-11-20");
+    expect(firstSlot(item({ startMin: 0 }), "2026-11-19", [busy("2026-11-18", 1380, 1470)])?.date).toBe("2026-11-20");
     const full = Array.from({ length: 9 }, (_, i) => busy(`2026-11-${17 + i}`, 0, 1440));
-    expect(firstSlot(item(), "2026-11-19", full).date).toBe("2026-11-19");
+    expect(firstSlot(item(), "2026-11-19", full)?.date).toBe("2026-11-19");
+  });
+
+  it("a copy stays in its week: without a free day there is no proposal", () => {
+    const taken = ["2026-11-19", "2026-11-20", "2026-11-21"].map((d) => busy(d, 1080, 1200));
+    expect(firstSlot(item(), "2026-11-19", taken, "2026-11-22")?.date).toBe("2026-11-22");
+    expect(firstSlot(item(), "2026-11-19", taken, "2026-11-21")).toBeNull();
+    expect(firstSlot(item({ date: "2026-11-22" }), "2026-11-23", [], "2026-11-22")).toBeNull();
   });
 });
 

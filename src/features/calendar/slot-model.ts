@@ -29,12 +29,14 @@ export function searchFrom(item: SlotItem, duplicate: boolean, clock: SlotClock)
   return duplicate && next > first ? next : first;
 }
 
-// The nearest day within a week with the same time free; without one the first day
-export function firstSlot(item: SlotItem, from: IsoDate | null, busy: BusyItem[]): Slot {
+// The nearest day within a week with the same time free; without one the first day. With `last` (a copy) only the days
+// up to it, and null when none of them is free: then the user picks the place.
+export function firstSlot(item: SlotItem, from: IsoDate | null, busy: BusyItem[], last?: IsoDate): Slot | null {
   const { date, startMin, durationMin } = item;
   if (from === null) return { date, startMin };
-  const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
-  return { date: days.find((d) => !findClash(busy, d, startMin, durationMin)) ?? from, startMin };
+  const days = Array.from({ length: 7 }, (_, i) => addDays(from, i)).filter((d) => !last || d <= last);
+  const free = days.find((d) => !findClash(busy, d, startMin, durationMin)) ?? (last ? null : from);
+  return free === null ? null : { date: free, startMin };
 }
 
 export const latestStart = (item: SlotItem) => (item.workout ? 1440 - 15 : Math.max(0, 1440 - item.durationMin));

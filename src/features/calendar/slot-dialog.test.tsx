@@ -55,3 +55,14 @@ it("a workout may start at 23:50", () => {
   fireEvent.change(timeField(), { target: { value: "23:50" } });
   expect(screen.getByRole("button", { name: "Przenieś na wt. 17.11, 23:50" })).toBeEnabled();
 });
+
+it("a copy with its hour taken all week stays on that week and waits for a place, also from the keyboard", async () => {
+  const days = Array.from({ length: 7 }, (_, i) => `2026-11-${16 + i}`);
+  loadSlotBusy.mockResolvedValue({ ok: true, busy: days.map((day) => ({ ...PHYSICS, key: day, day, startMin: 1080, endMin: 1200 })) });
+  renderDialog({ duplicate: true });
+  expect(await screen.findByText("Kliknij miejsce w kalendarzu albo wpisz godzinę.")).toBeInTheDocument();
+  expect(screen.getByText("16–22.11")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Duplikuj" })).toBeDisabled();
+  fireEvent.change(timeField(), { target: { value: "20:30" } });
+  expect(screen.getByRole("button", { name: "Duplikuj na wt. 17.11, 20:30" })).toBeEnabled();
+});
