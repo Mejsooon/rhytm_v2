@@ -355,5 +355,4 @@ Reszta:
 
 ## Nowa marka w webie (26.12)
 
-- Słońce przy rejestracji najpierw opada (noc → świt), a dopiero potem wschodzi, choć podpis mówi „Z każdym wypełnionym polem słońce jest wyżej”. Tak samo jest w makiecie (`scene.js`), więc zmiana musi objąć oba miejsca i czeka na decyzję Mejsona.
 - Po kilku minutach na ekranie logowania dwie chmury mogą przeskoczyć, bo wszystkie zawijają się w tej samej chwili. Także w makiecie.
