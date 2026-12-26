@@ -13,7 +13,7 @@ import { parseAmount } from "@/features/money/model";
 import { FERR } from "@/features/sport/sport-dialog";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import { calendarCount, dayColor, dayPoints, dayRoute, dayText, kmText, legText, parseTime, placeKey, pointNumbers, timeText, tripBudget, tripDays, tripMoney, TRAVEL_NAME, tzShift, type PlanRow, type PointKind, type RouteLeg, type TripPage } from "./model";
+import { calendarCount, dayColor, dayPoints, dayRoute, dayText, kmText, legText, parseTime, placeKey, pointNumbers, stayRows, timeText, tripBudget, tripDays, tripMoney, TRAVEL_NAME, tzShift, withStays, type PlanRow, type PointKind, type RouteLeg, type StayRow, type Trip, type TripPage } from "./model";
 import { TRAVELS, type Travel } from "./routes";
 import { ENTRANCE, FOOT } from "./trip-ui";
 import { useRowFocus } from "./use-row-focus";
@@ -59,6 +59,109 @@ const saysPlace = (title: string, place: string) => title.toLowerCase().includes
 // Changing the day moves the typed fields, and they come back after a failed save
 export type Adding = { day: number; draft: PointDraft };
 
+const rowClass = (clock: "12" | "24", isOnMap: boolean, isLit: boolean) =>
+  cn(
+    "group/row grid h-[46px] items-center gap-3 rounded-[6px] pr-1.5 pl-2.5 transition-colors hover:bg-[#fafaf8]",
+    clock === "12" ? "grid-cols-[136px_22px_minmax(0,1fr)_100px_28px_28px_28px]" : "grid-cols-[96px_22px_minmax(0,1fr)_100px_28px_28px_28px]",
+    isOnMap && "cursor-pointer",
+    isOnMap && isLit && "bg-[#f3f6f8] shadow-[inset_3px_0_0_var(--c)] hover:bg-[#f3f6f8]",
+  );
+
+function StayLine({
+  row,
+  trip,
+  clock,
+  isLit,
+  isSelected,
+  onSelect,
+  onHover,
+  onEdit,
+  onAddress,
+}: {
+  row: StayRow;
+  trip: Trip;
+  clock: "12" | "24";
+  isLit: boolean;
+  isSelected: boolean;
+  // Missing when the stay is not on the map
+  onSelect?: () => void;
+  onHover?: (isOver: boolean) => void;
+  onEdit: () => void;
+  onAddress: () => void;
+}) {
+  const { booking, isMain, startMin } = row;
+  const title = `${row.out ? "Wymeldowanie" : "Zameldowanie"}: ${row.name}`;
+  const address = isMain ? trip.stayAddress : (booking?.details ?? "");
+  const inCalendar = trip.inCalendar && booking !== null && booking.inCalendar && startMin !== null;
+  const calendarLabel = inCalendar ? `W Kalendarzu: ${title}` : `Nie ma w Kalendarzu: ${title}. ${booking ? "Dodasz w edycji rezerwacji" : "Dodasz przez rezerwację noclegu"}`;
+  return (
+    <div onClick={onSelect} onMouseEnter={onHover && (() => onHover(true))} onMouseLeave={onHover && (() => onHover(false))} className={rowClass(clock, onSelect !== undefined, isLit)}>
+      <span className="font-mono text-[13px] whitespace-nowrap">{startMin === null ? "—" : timeText(startMin, clock)}</span>
+      <span className="grid size-5 place-items-center rounded-[4px] bg-[#18181b] text-white">
+        <Bed aria-hidden="true" className="size-3" strokeWidth={2.2} />
+      </span>
+      <span className="flex min-w-0 items-center gap-2">
+        <Bed aria-hidden="true" className="size-3.5 flex-none text-muted-foreground" />
+        {onSelect ? (
+          <button type="button" title={title} aria-pressed={isSelected} className="min-w-0 cursor-pointer truncate rounded-[3px] border-0 bg-transparent p-0 text-left font-medium outline-none focus-visible:shadow-focus">
+            {title}
+          </button>
+        ) : (
+          <b title={title} className="min-w-0 truncate font-medium">
+            {title}
+          </b>
+        )}
+        {address && (
+          <small title={address} className="min-w-10 shrink-[10] truncate text-[13px] text-muted-foreground">
+            {address}
+          </small>
+        )}
+        {isMain && !trip.stayAt && (
+          <>
+            <small className="flex-none text-[13px] text-muted-foreground">{address ? "nie ma na mapie" : "bez adresu"}</small>
+            <button
+              type="button"
+              aria-label={`${address ? "Popraw" : "Dodaj"} adres: ${title}`}
+              className="cursor-pointer rounded-[3px] border-0 bg-transparent p-0 text-[13px] font-medium whitespace-nowrap text-[#2f5239] outline-none hover:underline focus-visible:shadow-focus"
+              onClick={onAddress}
+            >
+              {address ? "Popraw adres" : "Dodaj adres"}
+            </button>
+          </>
+        )}
+      </span>
+      <span className="text-right font-mono text-[13px] whitespace-nowrap text-muted-foreground">{booking ? "w rezerwacji" : "Brak kwoty"}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={inCalendar}
+        aria-label={calendarLabel}
+        title={calendarLabel}
+        aria-disabled={!inCalendar}
+        className={CALENDAR_BUTTON}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (inCalendar) toast("Ten nocleg jest w Kalendarzu z rezerwacji. Wyłączysz go tam.");
+        }}
+      >
+        <Calendar aria-hidden="true" className="size-3" strokeWidth={2.2} />
+      </button>
+      <button
+        type="button"
+        aria-label={`Edytuj ${booking ? "rezerwację" : "nocleg"}: ${title}`}
+        title="Edytuj"
+        className={cn(ICON_BUTTON, "hover:text-[#18181b]!")}
+        onClick={(e) => {
+          e.stopPropagation();
+          onEdit();
+        }}
+      >
+        <Pencil aria-hidden="true" className="size-[13px]" />
+      </button>
+    </div>
+  );
+}
+
 export function DayPlan({
   page,
   save,
@@ -72,6 +175,7 @@ export function DayPlan({
   onAdding,
   onPoint,
   onBooking,
+  onStay,
 }: {
   page: TripPage;
   save: ReturnType<typeof useTripSave>;
@@ -88,6 +192,8 @@ export function DayPlan({
   // place: straight to the choice of a place
   onPoint: (pointId: string, place?: boolean) => void;
   onBooking: (bookingId: string) => void;
+  // The stay and its address are edited with the trip
+  onStay: () => void;
 }) {
   const { data, currency, clock, timezone } = page;
   const { trip } = data;
@@ -157,6 +263,7 @@ export function DayPlan({
       <div className="flex flex-col pt-3 pb-4">
         {visibleDays.map(({ day, date }, i) => {
           const rows = dayPoints(data, day, timezone);
+          const stays = stayRows(data, day);
           const numbers = pointNumbers(data, day);
           const dayCost = rows.reduce((a, r) => a + (r.point?.cost ?? 0), 0);
           const { km, legs } = dayRoute(data, day);
@@ -171,7 +278,7 @@ export function DayPlan({
                 <b className="text-[15px] font-semibold">{`Dzień ${day}`}</b>
                 <span className="font-mono text-[13px] text-muted-foreground">{dayText(date)}</span>
                 <span className="ml-auto truncate font-mono text-[13px] text-muted-foreground">
-                  {rows.length ? [rowsText(rows), dayCost ? tripMoney(dayCost, currency) : "bez kosztów", km && `≈ ${kmText(km)}`].filter(Boolean).join(" · ") : "pusty"}
+                  {rows.length ? [rowsText(rows), dayCost ? tripMoney(dayCost, currency) : "bez kosztów", km && `≈ ${kmText(km)}`].filter(Boolean).join(" · ") : stays.length ? "nocleg" : "pusty"}
                 </span>
                 {rows.length > 0 && (
                   <Button id={`add-${day}`} variant="ghost" aria-label={`Dodaj punkt: Dzień ${day}`} className="h-8 gap-1.5 px-3 text-[13px] has-[>svg]:px-3" onClick={() => openForm(day)}>
@@ -181,7 +288,24 @@ export function DayPlan({
                 )}
               </div>
 
-              {rows.map((r) => {
+              {withStays(rows, stays).map((r) => {
+                if ("out" in r) {
+                  const place = r.isMain && trip.stayAt ? "bed" : null;
+                  return (
+                    <StayLine
+                      key={r.key}
+                      row={r}
+                      trip={trip}
+                      clock={clock}
+                      isLit={place !== null && (place === selected || place === hovered)}
+                      isSelected={place !== null && place === selected}
+                      onSelect={place === null ? undefined : () => onSelect(place, day)}
+                      onHover={place === null ? undefined : (isOver) => onHover(isOver ? place : null)}
+                      onEdit={() => (r.booking ? onBooking(r.booking.id) : onStay())}
+                      onAddress={onStay}
+                    />
+                  );
+                }
                 const { point: p, flight } = r;
                 const place = p && placeKey(trip, p);
                 const isStay = place === "bed";
@@ -203,12 +327,7 @@ export function DayPlan({
                     onClick={place === null ? undefined : () => onSelect(place, day)}
                     onMouseEnter={place === null ? undefined : () => onHover(place)}
                     onMouseLeave={place === null ? undefined : () => onHover(null)}
-                    className={cn(
-                      "group/row grid h-[46px] items-center gap-3 rounded-[6px] pr-1.5 pl-2.5 transition-colors hover:bg-[#fafaf8]",
-                      clock === "12" ? "grid-cols-[136px_22px_minmax(0,1fr)_100px_28px_28px_28px]" : "grid-cols-[96px_22px_minmax(0,1fr)_100px_28px_28px_28px]",
-                      place !== null && "cursor-pointer",
-                      place !== null && (isSelected || place === hovered) && "bg-[#f3f6f8] shadow-[inset_3px_0_0_var(--c)] hover:bg-[#f3f6f8]",
-                    )}
+                    className={rowClass(clock, place !== null, isSelected || place === hovered)}
                   >
                     <span className="font-mono text-[13px] whitespace-nowrap">
                       {r.startMin === null ? "—" : `${timeText(r.startMin, clock)}${!r.guessedEnd && r.endMin !== null ? `–${timeText(r.endMin, clock)}` : ""}`}
@@ -302,7 +421,7 @@ export function DayPlan({
 
               {!rows.length && !isOpen && (
                 <div className="flex h-12 items-center justify-between gap-3 rounded-[6px] border border-dashed border-black/[.14] pr-2 pl-3.5 text-[13px] text-muted-foreground">
-                  <span className="truncate">Pusty dzień · nic jeszcze nie zaplanowane</span>
+                  <span className="truncate">{stays.length ? "Poza noclegiem nic jeszcze nie zaplanowane" : "Pusty dzień · nic jeszcze nie zaplanowane"}</span>
                   <Button
                     id={`add-${day}`}
                     variant="outline"
