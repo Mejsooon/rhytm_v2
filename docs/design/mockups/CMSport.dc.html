@@ -983,11 +983,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .lvr-b{position:absolute;left:0;bottom:0;height:2px;background:#d0682a}
 .lvr .btn.nw-x{color:#b42318}
 /* większy tydzień i wykres */
-.swk-c{min-height:128px;padding:10px}
+.swk-c{min-height:144px;padding:10px}
+.swk-dh{height:34px;align-items:center;padding:0 4px 4px}
 .swk-dh span,.swk-st,.swk-free{font-size:12px}
 .swk-t{padding:10px}
 .swk-t b{font-size:14px;line-height:20px}.swk-t em{font-size:13px;line-height:18px}
-.swk-pop{margin-top:146px}
+.swk-pop{margin-top:154px}
 .page .sx-ts{padding:20px 24px 24px;grid-template-columns:360px minmax(0,1fr);gap:48px}
 .page .sx-tb .r{font-size:14px}
 .page .sx-av,.page .sx-al{font-size:12px}
@@ -1486,6 +1487,9 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   </sc-if>
 
   <!-- Zapisz wynik biegu: Dialog + porównanie plan / wynik -->
+  <!-- wspólne okno „Wybierz termin”: Przenieś i Duplikuj -->
+  <sc-if value="{{slOn}}" hint-placeholder-val="{{false}}"><dc-import name="CMPickSlot" mode="{{slMode}}" item="{{slItem}}" on-close="{{closeSl}}" on-pick="{{slPick}}" hint-size="0,0"></dc-import></sc-if>
+
   <!-- shadcn Dialog + RadioGroup: niezrobiony — zostaw albo przenieś (jak na Dziś i w Kalendarzu) -->
   <sc-if value="{{nzOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" aria-hidden="true" onClick="{{closeNz}}"></div>
@@ -1672,7 +1676,7 @@ class Component extends DCLogic {
     const RES = st.res || {};
     // przeniesione treningi (okno „niezrobiony — zostaw albo przenieś”): klucz dzień+nazwa → nowy dzień
     const MVX = st.mvx || {};
-    const EDX = st.ed || {}, R0 = ALL.map((x) => { const id = x[0] + x[2], r = (EDX[id] || x).slice(); r[13] = id; r[14] = r[0] + r[2]; return r; });
+    const EDX = st.ed || {}, R0 = ALL.concat(st.dup || []).map((x) => { const id = x[0] + x[2], r = (EDX[id] || x).slice(); r[13] = id; r[14] = r[0] + r[2]; return r; });
     const L = R0.map((x) => (MVX[x[0] + x[2]] ? [MVX[x[0] + x[2]]].concat(x.slice(1)) : x)).filter((x) => !DEL[x[0] + x[2]]).map((x) => (STX[x[0] + x[2]] ? x.slice(0, 7).concat([STX[x[0] + x[2]]], x.slice(8)) : x)).map((x) => RES[x[0] + x[2]] ? Object.assign(x.slice(), RES[x[0] + x[2]]) : x);
     // rekordy jak w aplikacji: 10 km, najdłuższy bieg i dwa najwyższe szacowane 1RM; z nich znaczki „rekord” w historii i kalendarzu
     const doneR = L.filter((x) => x[1] === 'run' && x[7] === 'done'), secT = (t) => String(t).split(':').reduce((a, v) => a * 60 + Number(v), 0), legs = L.find((x) => x[0] === 4 && x[2] === 'Nogi');
@@ -2232,10 +2236,12 @@ class Component extends DCLogic {
             { t: 'Oznacz jako zrobiony', c: 'btn s p', go: openDlg('result', { rs: null, rsDone: true, wkp: null }) },
             { t: 'Niezrobione', c: 'btn s', go: () => askMiss(dn, x[2]) }
           ] : x[7] === 'skip' ? (dn >= 17 ? [{ t: 'Przywróć do planu', c: 'btn s p', go: () => toPlan(x, { wkp: null }) }] : []).concat([
-            { t: 'Przenieś na inny dzień', c: dn >= 17 ? 'btn s' : 'btn s p', go: () => set({ wkp: null, nz: { k: dn + x[2], t: x[2], d: dn, only: 'move', miss: 1 } }) },
+            { t: 'Przenieś', c: dn >= 17 ? 'btn s' : 'btn s p', go: () => set({ wkp: null, sl: { m: 'move', x } }) },
+            { t: 'Duplikuj', c: 'btn s', go: () => set({ wkp: null, sl: { m: 'dup', x } }) },
             { t: 'Zapisz wynik', c: 'btn s', go: resOf(x, { wkp: null }) }
           ]) : [
-            { t: 'Przenieś na inny dzień', c: 'btn s p', go: () => set({ wkp: null, nz: { k: dn + x[2], t: x[2], d: dn, only: 'move' } }) },
+            { t: 'Przenieś', c: 'btn s p', go: () => set({ wkp: null, sl: { m: 'move', x } }) },
+            { t: 'Duplikuj', c: 'btn s', go: () => set({ wkp: null, sl: { m: 'dup', x } }) },
             { t: 'Edytuj', c: 'btn s', go: openEdit(x, { wkp: null }) },
             { t: 'Pomiń', c: 'btn s g', go: () => set({ wkp: null, stx: Object.assign({}, STX, { [dn + x[2]]: 'skip' }), toast: 'Pominięto „' + x[2] + '” · ' + w + ' ' + dn + '.11', canUndo: true, last: snap }) }
           ],
@@ -2323,6 +2329,10 @@ class Component extends DCLogic {
       lv: { t: 'Bieg 10 km', d: IC.run, icS: 'background:#fff1e8;color:#9a3412',
         save: openDlg('result', { rs: null, rsDone: false }),
         miss: () => askMiss(17, 'Bieg 10 km') },
+      slOn: !!st.sl, slMode: st.sl ? st.sl.m : 'move', closeSl: () => set({ sl: null }),
+      slItem: st.sl ? (() => { const h = tOf(st.sl.x).map((v) => Number(v.slice(0, 2)) + Number(v.slice(3)) / 60); return { t: st.sl.x[2], d: st.sl.x[0], s: h[0], e: h[1], wo: true }; })() : null,
+      slPick: (r) => { const x = st.sl.x, k = x[0] + x[2], o = Object.keys(MVX).find((m) => MVX[m] === x[0] && m.endsWith(x[2])) || k, c = x.slice(0, 13); c[0] = r.d; c[7] = 'plan';
+        set(st.sl.m === 'dup' ? { sl: null, dup: (st.dup || []).concat([c]), toast: 'Skopiowano „' + x[2] + '” na ' + r.t, canUndo: false } : { sl: null, mvx: Object.assign({}, MVX, { [o]: r.d }), stx: Object.assign({}, STX, { [r.d + x[2]]: 'plan' }), toast: '„' + x[2] + '” przeniesiony na ' + r.t, canUndo: true, last: snap }); },
       nzOn: !!NZ, NZ: NZ || {}, closeNz: () => set({ nz: null }),
       ups: ups.map((u) => ({ ...u, move: () => { set({ hp: null }); u.move(); } })), upN: String(ups.length), prs, hiN: pole ? '03' : '04',
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne

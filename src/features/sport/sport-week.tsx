@@ -124,14 +124,14 @@ export function SportWeek({
             key={d.date}
             role="listitem"
             className={cn(
-              "flex min-h-32 min-w-0 flex-col gap-1.5 border-l border-black/[.07] p-2.5 first:border-l-0",
+              "flex min-h-36 min-w-0 flex-col gap-1.5 border-l border-black/[.07] p-2.5 first:border-l-0",
               d.date === today && "bg-black/[.025] shadow-[inset_0_0_0_1px_#e4e4e7]",
               d.date < today && "bg-black/[.015]",
             )}
           >
             <div
               className={cn(
-                "flex items-baseline justify-between px-1 pb-1 font-mono text-muted-foreground",
+                "flex h-[34px] items-center justify-between px-1 pb-1 font-mono text-muted-foreground",
                 d.date === today && "text-[#18181b]",
                 d.date < today && "text-muted-foreground",
               )}

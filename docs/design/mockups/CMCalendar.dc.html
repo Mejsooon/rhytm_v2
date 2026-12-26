@@ -462,7 +462,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .nowt{font-family:var(--mono);font-weight:500;color:#b54708}
 .adl{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
 /* okienko bloku (Popover) i pola wyboru (Checkbox) */
-.popv{border:1px solid var(--bd);border-radius:8px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.popv{width:344px;border:1px solid var(--bd);border-radius:8px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
 .chk{width:16px;height:16px;border:1px solid var(--inp);border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
 .chk[aria-pressed="true"]{background:#3f7350;border-color:#3f7350;color:#fff}
 .xbtn{border-radius:6px}
@@ -658,8 +658,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                 <sc-if value="{{O.pend}}" hint-placeholder-val="{{false}}"><div class="cfm"><button type="button" class="btn s p" onClick="{{O.ok}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Zrobione</button><button type="button" class="btn s" onClick="{{O.no}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Niezrobione</button></div></sc-if>
                 <sc-if value="{{O.hasN}}" hint-placeholder-val="{{false}}"><p class="sm mut" style="margin: 10px 0 0; white-space: pre-wrap">{{O.note}}</p></sc-if>
                 <div class="pf">
-                  <sc-if value="{{O.editable}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{O.edit}}">Edytuj</button><button type="button" class="btn s g" style="color: #b42318" onClick="{{O.del}}">Usuń</button></sc-if>
-                  <sc-if value="{{O.ro}}" hint-placeholder-val="{{false}}"><a href="CMSport.dc.html" class="btn s">Przejdź do treningu</a></sc-if><sc-if value="{{O.tr}}" hint-placeholder-val="{{false}}"><a href="CMTrip.dc.html" class="btn s">Otwórz wyjazd</a><sc-if value="{{O.canOff}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{O.off}}">Usuń z Kalendarza</button></sc-if><sc-if value="{{O.skOn}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{O.skTog}}">{{O.skT}}</button></sc-if><sc-if value="{{O.skp}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{O.skBack}}">Przywróć</button></sc-if></sc-if>
+                  <sc-if value="{{O.editable}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{O.edit}}">Edytuj</button><button type="button" class="btn s" onClick="{{O.dup}}">Duplikuj</button><sc-if value="{{O.canMv}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{O.move}}">Przenieś</button></sc-if><button type="button" class="btn s g" style="color: #b42318" onClick="{{O.del}}">Usuń</button></sc-if>
+                  <sc-if value="{{O.ro}}" hint-placeholder-val="{{false}}"><a href="CMSport.dc.html" class="btn s">Otwórz trening</a><button type="button" class="btn s" onClick="{{O.dup}}">Duplikuj</button><sc-if value="{{O.canMv}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{O.move}}">Przenieś</button></sc-if></sc-if><sc-if value="{{O.tr}}" hint-placeholder-val="{{false}}"><a href="CMTrip.dc.html" class="btn s">Otwórz wyjazd</a><sc-if value="{{O.canOff}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{O.off}}">Usuń z Kalendarza</button></sc-if><sc-if value="{{O.skOn}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{O.skTog}}">{{O.skT}}</button></sc-if><sc-if value="{{O.skp}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{O.skBack}}">Przywróć</button></sc-if></sc-if>
                 </div>
               </div>
             </sc-if>
@@ -718,8 +718,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                   <sc-if value="{{m.P.pend}}" hint-placeholder-val="{{false}}"><div class="cfm"><button type="button" class="btn s p" onClick="{{m.P.ok}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Zrobione</button><button type="button" class="btn s" onClick="{{m.P.no}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Niezrobione</button></div></sc-if>
                   <sc-if value="{{m.P.hasN}}" hint-placeholder-val="{{false}}"><p class="sm mut" style="margin: 10px 0 0; white-space: pre-wrap">{{m.P.note}}</p></sc-if>
                   <div class="pf">
-                    <sc-if value="{{m.P.editable}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{m.P.edit}}">Edytuj</button><button type="button" class="btn s g" style="color: #b42318" onClick="{{m.P.del}}">Usuń</button></sc-if>
-                    <sc-if value="{{m.P.ro}}" hint-placeholder-val="{{false}}"><a href="CMSport.dc.html" class="btn s">Przejdź do treningu</a></sc-if>
+                    <sc-if value="{{m.P.editable}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{m.P.edit}}">Edytuj</button><button type="button" class="btn s" onClick="{{m.P.dup}}">Duplikuj</button><sc-if value="{{m.P.canMv}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{m.P.move}}">Przenieś</button></sc-if><button type="button" class="btn s g" style="color: #b42318" onClick="{{m.P.del}}">Usuń</button></sc-if>
+                    <sc-if value="{{m.P.ro}}" hint-placeholder-val="{{false}}"><a href="CMSport.dc.html" class="btn s">Otwórz trening</a><button type="button" class="btn s" onClick="{{m.P.dup}}">Duplikuj</button><sc-if value="{{m.P.canMv}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{m.P.move}}">Przenieś</button></sc-if></sc-if>
                   </div>
                 </div>
               </sc-if>
@@ -766,8 +766,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                 <sc-if value="{{O.pend}}" hint-placeholder-val="{{false}}"><div class="cfm"><button type="button" class="btn s p" onClick="{{O.ok}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Zrobione</button><button type="button" class="btn s" onClick="{{O.no}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Niezrobione</button></div></sc-if>
                 <sc-if value="{{O.hasN}}" hint-placeholder-val="{{false}}"><p class="sm mut" style="margin: 10px 0 0; white-space: pre-wrap">{{O.note}}</p></sc-if>
                 <div class="pf">
-                  <sc-if value="{{O.editable}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{O.edit}}">Edytuj</button><button type="button" class="btn s g" style="color: #b42318" onClick="{{O.del}}">Usuń</button></sc-if>
-                  <sc-if value="{{O.ro}}" hint-placeholder-val="{{false}}"><a href="CMSport.dc.html" class="btn s">Przejdź do treningu</a></sc-if><sc-if value="{{O.tr}}" hint-placeholder-val="{{false}}"><a href="CMTrip.dc.html" class="btn s">Otwórz wyjazd</a><sc-if value="{{O.canOff}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{O.off}}">Usuń z Kalendarza</button></sc-if><sc-if value="{{O.skOn}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{O.skTog}}">{{O.skT}}</button></sc-if><sc-if value="{{O.skp}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{O.skBack}}">Przywróć</button></sc-if></sc-if>
+                  <sc-if value="{{O.editable}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{O.edit}}">Edytuj</button><button type="button" class="btn s" onClick="{{O.dup}}">Duplikuj</button><sc-if value="{{O.canMv}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{O.move}}">Przenieś</button></sc-if><button type="button" class="btn s g" style="color: #b42318" onClick="{{O.del}}">Usuń</button></sc-if>
+                  <sc-if value="{{O.ro}}" hint-placeholder-val="{{false}}"><a href="CMSport.dc.html" class="btn s">Otwórz trening</a><button type="button" class="btn s" onClick="{{O.dup}}">Duplikuj</button><sc-if value="{{O.canMv}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{O.move}}">Przenieś</button></sc-if></sc-if><sc-if value="{{O.tr}}" hint-placeholder-val="{{false}}"><a href="CMTrip.dc.html" class="btn s">Otwórz wyjazd</a><sc-if value="{{O.canOff}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{O.off}}">Usuń z Kalendarza</button></sc-if><sc-if value="{{O.skOn}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{O.skTog}}">{{O.skT}}</button></sc-if><sc-if value="{{O.skp}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{O.skBack}}">Przywróć</button></sc-if></sc-if>
                 </div>
               </div>
             </sc-if></div></sc-for></div>
@@ -882,6 +882,9 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </div>
   </sc-if>
 
+  <!-- wspólne okno „Wybierz termin”: Przenieś i Duplikuj -->
+  <sc-if value="{{slOn}}" hint-placeholder-val="{{false}}"><dc-import name="CMPickSlot" mode="{{slMode}}" clash="{{slClash}}" item="{{slItem}}" on-close="{{closeSl}}" on-pick="{{slPick}}" hint-size="0,0"></dc-import></sc-if>
+
   <!-- shadcn Dialog: Nowa kategoria -->
   <sc-if value="{{cdOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" aria-hidden="true" onClick="{{closeCd}}" style="z-index: 64"></div>
@@ -924,7 +927,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 <dc-import name="CMAsk" on="{{akOn}}" limit="{{akLim}}" demo="{{akDemo}}" act="{{akAct}}" on-act="{{akDo}}" on-toggle="{{akTog}}" hint-size="0,0"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["week","day","month","agenda"],"default":"week"},"open":{"editor":"select","options":["","entry","newblock","scope","category","renewal","delete","project","trip","tasks"],"default":""},"nohealth":{"editor":"boolean","default":false},"ask":{"editor":"enum","options":["","on","act"],"default":""},"askAt":{"editor":"string","default":""},"demo":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["week","day","month","agenda"],"default":"week"},"open":{"editor":"select","options":["","entry","newblock","scope","category","renewal","delete","project","trip","tasks","block","workout","duplicate","move","clash"],"default":""},"nohealth":{"editor":"boolean","default":false},"ask":{"editor":"enum","options":["","on","act"],"default":""},"askAt":{"editor":"string","default":""},"demo":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   _cuRun() {
     if (typeof document === 'undefined') return;
@@ -989,6 +992,7 @@ class Component extends DCLogic {
       category: { bd: NEWB, cd: { name: 'Angielski', color: '#be185d', fromBd: true } },
       renewal: { rn: { i: 0 } },
       trip: { tw: 1 },
+      block: { open: 'b5' }, workout: { open: 'w3' }, duplicate: { sl: { mode: 'dup', id: 'b5' } }, move: { sl: { mode: 'move', id: 'b5' } }, clash: { sl: { mode: 'move', id: 'w2', clash: true } },
       tasks: { open: 'c2', pkt: { id: 'c2', sel: { t15: true, t16: true } } },
       delete: { del: { f3: true }, toast: 'Usunięto „Fryzjer”', last: { del: {} } }
     };
@@ -1245,6 +1249,7 @@ class Component extends DCLogic {
         pos: 'top:' + Math.min(top, (H1 - H0) * RH - (NH ? 90 : 184)) + 'px;left:' + (n === 1 ? 'calc(100% - 282px)' : ci < n - 2 ? x(ci + 1, 6) : x(ci, -276))
       };
     }
+    const slB = st.sl ? all.find((x) => x.id === st.sl.id) : null;
     let O = {}, popOn = false;
     if (open && (view === 'week' || view === 'day' || view === 'agenda')) {
       const b = all.concat(BARS).find((x) => x.id === open);
@@ -1254,8 +1259,8 @@ class Component extends DCLogic {
         const C = catOf(b.c);
         const n = dayIdx.length;
         const colW = 'calc((100% - 64px) / ' + n + ')';
-        const right = ci < n - 2;
-        const left = n === 1 ? 'calc(100% - 320px)' : right ? 'calc(64px + ' + colW + ' * ' + (ci + 1) + ' + 8px)' : 'calc(64px + ' + colW + ' * ' + ci + ' - 308px)';
+        const right = ci < n - 3;
+        const left = n === 1 ? 'calc(100% - 364px)' : right ? 'calc(64px + ' + colW + ' * ' + (ci + 1) + ' + 8px)' : 'calc(64px + ' + colW + ' * ' + ci + ' - 352px)';
         const tasks = b.tasks.map((t) => {
           const k = b.id + ':' + t.id; const dn = tk[k] !== undefined ? tk[k] : t.d;
           return { t: t.t, c: (dn ? 'dn' : '') + (dn && tkF.k === k ? ' fl' + (tkF.n % 2) : ''), p: dn ? 'true' : 'false', lbl: (dn ? 'Odznacz: ' : 'Zaznacz: ') + t.t, tog: () => set(Object.assign({ tkF: { k: k, n: (tkF.n || 0) + 1 } }, t.pt ? ptTog(t, dn) : { tk: Object.assign({}, tk, { [k]: !dn }) })),
@@ -1278,6 +1283,7 @@ class Component extends DCLogic {
           hasSt: !b.tr && !b.skp, facts: factsOf(b), note: b.note || '', hasN: !!b.note && !b.tr && !b.skp, repT: repB(b), st: STX[b.st], stS: STS[b.st], rec: !!b.rec, one: !b.rec && !b.wo,
           tasks: b.skp ? [] : tasks, noTasks: tasks.length === 0 && !b.tr && !b.skp && !pkt,
           empty: b.wo ? 'Szczegóły treningu są w module Sport.' : 'Brak zadań. Dodaj pierwsze.',
+          dup: () => set({ sl: { mode: 'dup', id: b.id }, open: null, mo: null }), move: () => set({ sl: { mode: 'move', id: b.id }, open: null, mo: null }), canMv: b.st !== 'ok',
           editable: !b.wo && !b.tr && !b.skp, ro: !!b.wo && !b.skp,
           pend: b.st === 'pend', ok: () => confirmSt(b, 'ok'), no: () => confirmSt(b, 'no'),
           pos: view === 'agenda' ? 'top:calc(100% + 4px);left:96px' : 'top:' + Math.max(8, Math.min((b.s - H0) * RH - 10, TW ? (H1 - H0) * RH - 400 : (H1 - H0) * RH - (pkt ? 560 : canT ? 280 + b.tasks.length * 36 + (b.note ? 30 : 0) : b.wo ? 330 : 0))) + 'px;left:' + left,
@@ -1340,6 +1346,7 @@ class Component extends DCLogic {
             facts: factsOf(b), note: b.note || '', hasN: !!b.note, repT: repB(b), st: STX[stt], stS: STS[stt], rec: !!b.rec && !b.wo,
             tasks, noTasks: tasks.length === 0,
             empty: b.wo ? 'Szczegóły treningu są w module Sport.' : 'Brak zadań. Dodaj pierwsze.',
+            dup: () => set({ sl: { mode: 'dup', id: b.id }, open: null, mo: null }), move: () => set({ sl: { mode: 'move', id: b.id }, open: null, mo: null }), canMv: b.st !== 'ok',
             editable: !b.wo, ro: !!b.wo,
             pend: stt === 'pend', ok: () => confirmSt(b, 'ok'), no: () => confirmSt(b, 'no'),
             pos: (wd < 5 ? 'left:calc(100% - 6px);' : 'right:calc(100% - 6px);') + (i >= 28 ? 'bottom:6px' : 'top:6px'),
@@ -1599,6 +1606,10 @@ class Component extends DCLogic {
       enOn, EN, hcYes: !NH, popOn, O, closePop: () => set({ open: null, pkt: null, adV: '' }), closeMo: () => set({ mo: null }),
       rnWeek, RN, closeRn: () => set({ rn: null }),
       newBlock: () => openNew(TW ? DN[0] : 17, 17, 18),
+      slOn: !!slB, slMode: slB ? st.sl.mode : 'move', slClash: !!(st.sl && st.sl.clash), slItem: slB ? { t: slB.t, d: 16 + slB.d, s: slB.s, e: slB.e, wo: !!slB.wo, rec: !!slB.rec && !slB.wo } : null, closeSl: () => set({ sl: null }),
+      slPick: (r) => { const d = r.d - 16, o = { d, dom: r.d, s: r.s, e: r.e }; set(st.sl.mode === 'dup'
+        ? { sl: null, added: added.concat({ ...slB, ...o, id: 'dup' + Date.now(), st: 'plan', rec: false, one: true, tasks: slB.tasks.map((t) => ({ ...t, d: false })) }), toast: 'Skopiowano „' + slB.t + '” na ' + r.t, last: snap() }
+        : { sl: null, mv: Object.assign({}, mv, { [slB.id]: o }), toast: '„' + slB.t + '” przeniesiony na ' + r.t, last: snap() }); },
       bdOn: !!bd, BD, closeBd: () => set({ bd: null, pk: null }), escAll: (e) => { if (e && e.key === 'Escape') closeAll(); },
       pkOn: !!(bd && pk), pkCal, pkTime, pkDays, pkTimes, pkLbl, pkS, closePk: () => { if (pk) set({ pk: null }); }, pkIsD: !!pk && pk.k === 'day', pkIsU: !!pk && pk.k === 'until', pkUT: () => bd.dom <= 17 && set({ bd: Object.assign({}, bd, { until: 17 }), pk: null }), pkClr: () => set({ bd: Object.assign({}, bd, { until: 0 }), pk: null }), pkTk, pkGs, pkTo: !!pk && pk.k === 'to', pkLen: bd && bd.e > bd.s ? 'Długość: ' + durF(bd.e - bd.s) : '',
       pkToday: () => bd && set({ tw: 0, bd: Object.assign({}, bd, { dom: 17 }), pk: null }), pkTomorrow: () => bd && set({ tw: 0, bd: Object.assign({}, bd, { dom: 18 }), pk: null }),
