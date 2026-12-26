@@ -37,6 +37,7 @@ export function MoveDialog({
   categoryName,
   weekStart,
   recurring,
+  initial,
   onLeave,
   onMove,
   onClose,
@@ -50,6 +51,8 @@ export function MoveDialog({
   categoryName: string | null;
   weekStart: "mon" | "sun";
   recurring?: boolean;
+  // The slot suggested by "Wniosek": "Własny termin" is chosen and the picker opens on it
+  initial?: { date: IsoDate; startMin: number };
   onLeave: (reason: MissReason | null) => Promise<void>;
   onMove: (to: { date: IsoDate; startMin: number }, scope: "all" | "rest") => Promise<void>;
   onClose: () => void;
@@ -62,7 +65,7 @@ export function MoveDialog({
   const [option, setOption] = useState<"leave" | "move">("move");
   const [reason, setReason] = useState<MissReason | null>(null);
   const [scope, setScope] = useState<"all" | "rest">(partlyDone ? "rest" : "all");
-  const [slot, setSlot] = useState<number | "own">(proposals.length === 0 ? "own" : 0);
+  const [slot, setSlot] = useState<number | "own">(initial || proposals.length === 0 ? "own" : 0);
   const [picking, setPicking] = useState(false);
   // The ref blocks a second click in the same frame, the state renders `disabled`
   const saving = useRef(false);
@@ -107,6 +110,7 @@ export function MoveDialog({
     return (
       <SlotDialog
         item={{ key: block.key, title: block.title, date: block.day, startMin: block.startMin, durationMin: block.durationMin, workout: false, recurring }}
+        initial={initial}
         today={today}
         nowMin={nowMin}
         clock={clock}

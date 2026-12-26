@@ -133,6 +133,14 @@ describe("MoveDialog", () => {
     expect(p.onMove).toHaveBeenCalledWith({ date: "2026-11-18", startMin: h(18, 30) }, "rest");
   });
 
+  it("the slot suggested by \"Wniosek\" keeps the question what to move and opens the picker on that slot", async () => {
+    const p = renderDialog({ initial: { date: "2026-11-19", startMin: h(12) } });
+    expect(screen.getByRole("radio", { name: /Tylko niezrobione zadania/ })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Wybierz termin" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Przenieś na czw. 19.11, 12:00" }));
+    expect(p.onMove).toHaveBeenCalledWith({ date: "2026-11-19", startMin: h(12) }, "rest");
+  });
+
   it("saving is blocked while onMove runs; two clicks in one frame → one save", () => {
     const onMove = vi.fn(() => new Promise<void>(() => {}));
     renderDialog({ onMove });

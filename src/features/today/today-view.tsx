@@ -120,7 +120,7 @@ export function TodayView({
   const [dialog, setDialog] = useState<AddWindow>(null);
   const [newBlock, setNewBlock] = useState<BlockDialogInitial | null>(null);
   const [newHabit, setNewHabit] = useState(false);
-  const [moving, setMoving] = useState<{ block: TodayBlock } | null>(null);
+  const [moving, setMoving] = useState<{ block: TodayBlock; initial?: { date: IsoDate; startMin: number } } | null>(null);
   // "Wybierz termin" opened directly; `initial` = the suggestion of "Wniosek"
   const [picking, setPicking] = useState<{ block: TodayBlock; initial?: { date: IsoDate; startMin: number } } | null>(null);
   // After a partial save the dialog stays with only the part to retry
@@ -784,7 +784,8 @@ export function TodayView({
               blocks={blocks}
               nowMin={now}
               busy={busy}
-              onMove={(block, initial) => setPicking({ block, initial })}
+              // With some tasks done, the dialog first asks what to move
+              onMove={(block, initial) => (block.tasksDone > 0 && block.tasksDone < block.tasksTotal ? setMoving : setPicking)({ block, initial })}
             />
             {!newAccount && (
               <Button
@@ -940,6 +941,7 @@ export function TodayView({
           categoryName={data.categories.find((c) => c.id === moving.block.categoryId)?.name ?? null}
           weekStart={profile.weekStart}
           recurring={isSeries(moving.block)}
+          initial={moving.initial}
           onLeave={(reason) => leaveUndone(moving.block, reason)}
           onMove={(to, scope) => move(moving.block, to, scope)}
           onClose={() => setMoving(null)}

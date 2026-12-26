@@ -69,20 +69,18 @@ export function SlotDialog({
   const slot = picked ?? (from === null || loaded[firstWeek] !== undefined ? firstSlot(item, from, loaded[firstWeek] ?? []) : null);
   const shownWeek = week ?? (slot ? weekOf(slot.date) : firstWeek);
   const days = Array.from({ length: 7 }, (_, i) => addDays(shownWeek, i));
-  const known = loaded[shownWeek] ?? loaded[addDays(shownWeek, -7)];
+  const busyOf = (from: IsoDate) => loaded[from] ?? loaded[addDays(from, -7)];
+  const known = busyOf(shownWeek);
   const busy = known ?? [];
 
   const missing = known || shownWeek in loaded ? null : shownWeek;
   const excludeKey = duplicate ? null : item.key;
   useEffect(() => {
     if (missing === null) return;
-    let active = true;
+    // Kept by week, so an answer that comes after the week has changed is still useful
     loadSlotBusy(excludeKey, missing)
       .catch(() => ({ ok: false as const }))
-      .then((r) => active && setLoaded((all) => ({ ...all, [missing]: r.ok ? r.busy : null })));
-    return () => {
-      active = false;
-    };
+      .then((r) => setLoaded((all) => ({ ...all, [missing]: r.ok ? r.busy : null })));
   }, [missing, excludeKey]);
 
   function choose(to: Slot) {
@@ -92,8 +90,10 @@ export function SlotDialog({
     setHover(null);
     setWeek(weekOf(to.date));
   }
-  // A workout may end after midnight, so its dragging is limited by the start alone
-  const dragged = { key: item.key, startMin: slot?.startMin ?? 0, durationMin: 1440 - latestStart(item) };
+  // A workout may end after midnight, so its dragging is limited by the start alone; one that starts later keeps its time
+  const limit = Math.max(latestStart(item), slot?.startMin ?? 0);
+  const typedLimit = item.workout ? 1439 : latestStart(item);
+  const dragged = { key: item.key, startMin: slot?.startMin ?? 0, durationMin: 1440 - limit };
   const { preview, startDrag, suppressClick } = useGridDrag<typeof dragged>({
     scroller,
     hourHeight: HOUR,
@@ -127,20 +127,24 @@ export function SlotDialog({
     const step = { ArrowUp: [0, -15], ArrowDown: [0, 15], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
     if (!step || !slot) return;
     e.preventDefault();
-    byKey.current = true;
-    choose({ date: addDays(slot.date, step[0]), startMin: Math.min(latestStart(item), Math.max(0, slot.startMin + step[1])) });
+    const to = { date: addDays(slot.date, step[0]), startMin: Math.min(limit, Math.max(0, slot.startMin + step[1])) };
+    // A refused step changes nothing, so the flag would wait and take the focus from the time field
+    byKey.current = !isPast(to, now);
+    choose(to);
   }
   function type(text: string) {
     setTyped(text);
     const min = parseSlotTime(text);
-    if (min !== null && min <= latestStart(item) && slot) setPicked({ ...slot, startMin: min });
+    if (min === null || min > typedLimit || !slot) return;
+    setPicked({ ...slot, startMin: min });
+    setWeek(weekOf(slot.date));
   }
 
   const typedMin = typed === null ? null : parseSlotTime(typed);
   const typedError =
-    typed === null ? "" : typedMin === null ? "Wpisz godzinę, np. 18:30." : typedMin > latestStart(item) ? "Blok nie może przechodzić przez północ." : "";
+    typed === null ? "" : typedMin === null ? "Wpisz godzinę, np. 18:30." : typedMin > typedLimit ? "Blok nie może przechodzić przez północ." : "";
   const isSame = !duplicate && slot?.date === item.date && slot.startMin === item.startMin;
-  const clash = slot && findClash(busy, slot.date, slot.startMin, item.durationMin);
+  const clash = slot && findClash(busyOf(weekOf(slot.date)) ?? [], slot.date, slot.startMin, item.durationMin);
   const blocked = typedError || (slot && isPast(slot, now) ? "Ten termin już minął." : "");
   const message =
     blocked ||
