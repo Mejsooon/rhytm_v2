@@ -5,6 +5,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { BTN_S, Pill, Row, RowError, RowIcon, Section } from "@/features/settings/section";
 import { useTrackSave } from "@/features/settings/autosave";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { setDeviceEnabled } from "./push-actions";
 
@@ -86,7 +87,7 @@ export function DevicesCard({
       {loadError
         ? emptyState("Nie udało się wczytać urządzeń.", true)
         : devices.length === 0
-          ? emptyState(desktop ? "Brak urządzeń. Push włączysz w rhytm otwartym w przeglądarce." : "Brak urządzeń. Włącz push na tym urządzeniu w sekcji Kanały.")
+          ? emptyState(desktop ? `Brak urządzeń. Push włączysz w ${APP_NAME} otwartym w przeglądarce.` : "Brak urządzeń. Włącz push na tym urządzeniu w sekcji Kanały.")
           : devices.map((device) => {
               const enabled = changes[device.id] ?? device.enabled;
               const isCurrent = currentEndpoint !== null && device.endpoint === currentEndpoint;

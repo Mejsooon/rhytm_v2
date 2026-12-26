@@ -6,6 +6,7 @@ import { useActionState, useState } from "react";
 import { Alert, Head, HeadIcon, Submit } from "@/components/auth/parts";
 import { PasswordInput } from "@/components/auth/password-input";
 import { isSignupLink, type LinkType } from "@/lib/auth/link-types";
+import { APP_NAME } from "@/lib/brand";
 
 import { confirmLink, type AuthFormState } from "./actions";
 
@@ -15,7 +16,7 @@ const TEXTS = {
   signup: {
     name: "potwierdzenie e-maila",
     title: "Potwierdź e-mail",
-    text: "Wpisz hasło, którym będziesz logować się do rhytm, i potwierdź adres.",
+    text: `Wpisz hasło, którym będziesz logować się do ${APP_NAME}, i potwierdź adres.`,
     button: "Potwierdź e-mail",
   },
   recovery: {

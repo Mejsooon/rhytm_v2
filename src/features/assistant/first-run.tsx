@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { AccountModule } from "@/features/modules/model";
 import { Pick } from "@/features/settings/section";
+import { APP_NAME } from "@/lib/brand";
 import { CONSENT_VERSION } from "./access";
 import { saveAddressForm, saveConsent } from "./actions";
 import type { AddressForm } from "./instructions";
@@ -98,7 +99,7 @@ export function FirstRun({ accountModules, isRenewed = false, addressForm = "neu
         </p>
         <Card title="Kto odpowiada">
           <Row
-            label="Model rhytm"
+            label={`Model ${APP_NAME}`}
             description={DATA_DESTINATION}
           />
         </Card>

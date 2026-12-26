@@ -18,6 +18,7 @@ import { useDeferredDelete } from "@/features/calendar/use-deferred-delete";
 import { AskSwitch } from "@/features/assistant/ask/ask-switch";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { showLimit } from "@/features/plan/limits";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { deleteTemplate, saveTemplate } from "./actions";
 import { openGymLog } from "./gym-actions";
@@ -194,7 +195,7 @@ export function TemplatesList({
         <nav aria-label="Okruszki" className="flex items-center gap-2 text-sm text-muted-foreground">
           <HeaderSidebarToggle />
           <Link href="/dzis" className="rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">
-            rhytm
+            {APP_NAME}
           </Link>
           <span aria-hidden="true">/</span>
           <Link href="/sport" className="rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">

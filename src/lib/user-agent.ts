@@ -1,4 +1,6 @@
 // The desktop app adds this to its user agent (desktop/src/main.ts)
+import { APP_NAME } from "@/lib/brand";
+
 export function isDesktopApp(ua: string | null): boolean {
   return ua?.includes("RhytmDesktop/") ?? false;
 }
@@ -14,7 +16,7 @@ export function describeUserAgent(ua: string | null): {
 
   // Order matters: Edge and Opera also contain "Chrome/", and Chrome contains "Safari/"
   let browser = "Przeglądarka";
-  if (isDesktopApp(ua) || isPhoneApp(text)) browser = "rhytm";
+  if (isDesktopApp(ua) || isPhoneApp(text)) browser = APP_NAME;
   else if (text.includes("Edg/")) browser = "Edge";
   else if (text.includes("OPR/")) browser = "Opera";
   else if (text.includes("Firefox/") || text.includes("FxiOS"))

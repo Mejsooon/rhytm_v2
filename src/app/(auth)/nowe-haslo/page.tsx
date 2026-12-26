@@ -6,9 +6,10 @@ import { Suspense } from "react";
 import { LinkExpired } from "@/features/auth/link-expired";
 import { NewPasswordForm } from "@/features/auth/new-password-form";
 import { RECOVERY_COOKIE, resetMarkerMatches } from "@/lib/auth/recovery";
+import { APP_NAME } from "@/lib/brand";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Nowe hasło — rhytm" };
+export const metadata: Metadata = { title: `Nowe hasło — ${APP_NAME}` };
 
 // The form needs a session and the signed rhytm_recovery cookie (set by the link from the email in /auth/confirm; HMAC,
 // the same user, at most 15 minutes). Without them (expired link, address typed by hand, an ordinary signed-in session,

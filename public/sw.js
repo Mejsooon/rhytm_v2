@@ -1,4 +1,4 @@
-// Service worker rhytm: tylko powiadomienia push i kliknięcie w powiadomienie.
+// Service worker Humaday: tylko powiadomienia push i kliknięcie w powiadomienie.
 // Celowo bez obsługi „fetch” i bez cache — strony aplikacji zawsze idą z sieci.
 self.addEventListener("push", (event) => {
   // Powiadomienie pokazujemy zawsze (userVisibleOnly), nawet gdy treść jest pusta albo nie jest JSON-em
@@ -9,11 +9,11 @@ self.addEventListener("push", (event) => {
     data = {};
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || "rhytm", {
+    self.registration.showNotification(data.title || "Humaday", {
       body: data.body || "",
       tag: data.tag,
-      icon: "/icons/icon-192.png?v=2",
-      badge: "/icons/badge.png",
+      icon: "/icons/icon-192.png?v=3",
+      badge: "/icons/badge.png?v=2",
       data: { url: data.url || "/dzis" },
     }),
   );

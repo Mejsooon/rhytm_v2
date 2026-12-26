@@ -4,6 +4,7 @@ import * as webpush from "web-push";
 import { z } from "zod";
 
 import { isPhoneToken, sendToPhones } from "@/features/notifications/expo-push";
+import { currentTitle } from "@/lib/brand";
 
 // No `export const runtime`: with cacheComponents Next uses Node.js by default and rejects this export in a route
 // handler
@@ -15,7 +16,7 @@ const rowSchema = z.object({
   p256dh: z.string().min(1).max(1000),
   auth: z.string().min(1).max(1000),
   kind: z.string().min(1).max(50),
-  title: z.string().transform((text) => text.slice(0, 300)),
+  title: z.string().transform((text) => currentTitle(text).slice(0, 300)),
   body: z.string().transform((text) => text.slice(0, 1000)),
   tag: z.string().max(300),
   url: z.string().max(500),

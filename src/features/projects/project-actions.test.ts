@@ -186,7 +186,7 @@ describe("changing a project", () => {
     setProject({ title: "x".repeat(150), repo: "stare repo ze spacją", due: "2026-11-01" });
     expect((await edit({ description: "new" })).ok).toBe(true);
     expect((await edit({ title: "y".repeat(121) })).ok).toBe(false);
-    expect(await edit({ repo: "inne repo" })).toEqual({ ok: false, message: "Bez spacji, np. rhytm-v3." });
+    expect(await edit({ repo: "inne repo" })).toEqual({ ok: false, message: "Bez spacji, np. blog-gotowanie." });
     expect((await edit({ due: "2026-11-02" })).ok).toBe(false);
     expect((await edit({ start: "2026-11-02" })).ok).toBe(false);
     expect(await edit({ areaId: FOREIGN })).toEqual({ ok: false, message: "Wybierz obszar z listy." });

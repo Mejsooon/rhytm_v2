@@ -2,6 +2,7 @@
 // hold back the user's saves. A cron job in the database adds the entries.
 import type { Inbox, InboxItem } from "@/features/notifications/inbox";
 import { loadNotifications } from "@/features/notifications/load-inbox";
+import { currentTitle } from "@/lib/brand";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 
@@ -23,7 +24,7 @@ export async function GET() {
     items: entries.map((entry) => ({
       id: entry.id,
       kind: entry.kind as InboxItem["kind"],
-      title: entry.title,
+      title: currentTitle(entry.title),
       body: entry.body,
       url: entry.url,
       createdAt: entry.created_at,

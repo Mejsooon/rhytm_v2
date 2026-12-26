@@ -4,13 +4,14 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { BTN_S, Foot, Row, RowError, Section, Toggle } from "@/features/settings/section";
+import { APP_NAME } from "@/lib/brand";
 import { desktopBridge } from "@/lib/desktop";
 import { forgetShownNotifications } from "./desktop-notifications";
 
 const CAPTIONS = {
   loading: "Sprawdzam ten komputer…",
-  outdated: "Zainstaluj nowszą wersję rhytm, żeby je dostawać",
-  on: "Przychodzą także przy schowanym oknie, dopóki rhytm działa przy zegarze",
+  outdated: `Zainstaluj nowszą wersję ${APP_NAME}, żeby je dostawać`,
+  on: `Przychodzą także przy schowanym oknie, dopóki ${APP_NAME} działa przy zegarze`,
   off: "Wyłączone. Przypomnienia zobaczysz tylko pod dzwonkiem",
 };
 
@@ -41,8 +42,8 @@ export function DesktopChannels({ children }: { children: React.ReactNode }) {
 
   async function sendTest() {
     try {
-      await desktopBridge()!.notify!({ title: "Testowe powiadomienie", body: "Tak będą wyglądać powiadomienia z rhytm.", url: "/ustawienia/powiadomienia" });
-      setTest({ ok: true, text: "wysłano. Nie widać go? Zezwól na powiadomienia rhytm w ustawieniach systemu" });
+      await desktopBridge()!.notify!({ title: "Testowe powiadomienie", body: `Tak będą wyglądać powiadomienia z ${APP_NAME}.`, url: "/ustawienia/powiadomienia" });
+      setTest({ ok: true, text: `wysłano. Nie widać go? Zezwól na powiadomienia ${APP_NAME} w ustawieniach systemu` });
     } catch {
       setTest({ ok: false, text: "Nie udało się wysłać. Spróbuj ponownie." });
     }

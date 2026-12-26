@@ -23,6 +23,7 @@ import { ADDRESS_FORMS, changeableModules, CHANGES, CONSENT_NEWS, DATA_DESTINATI
 import { planLabel, PRICE, type Plan } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import { shortDay } from "@/features/sport/week-model";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { RecentChanges } from "./assistant-changes";
 import { AssistantMemory } from "./assistant-memory";
@@ -60,8 +61,8 @@ function Providers() {
       testId="provider-card"
       nr="02"
       title="Dostawca"
-      description="Kto odpowiada na pytania. Instrukcje rhytm i wycinek danych dokładamy zawsze my, więc asystent zachowuje się tak samo u każdego dostawcy."
-      meta="używasz: Model rhytm"
+      description={`Kto odpowiada na pytania. Instrukcje ${APP_NAME} i wycinek danych dokładamy zawsze my, więc asystent zachowuje się tak samo u każdego dostawcy.`}
+      meta={`używasz: Model ${APP_NAME}`}
     >
       <Row
         icon={
@@ -74,7 +75,7 @@ function Providers() {
         }
         title={
           <span className="flex items-center gap-2">
-            Model rhytm
+            Model {APP_NAME}
             <Pill tone="gray" dot>
               wbudowany
             </Pill>
@@ -143,7 +144,7 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
               Plan
             </th>
             <th scope="col" className={TH}>
-              Model rhytm
+              Model {APP_NAME}
             </th>
           </tr>
         </thead>
@@ -160,7 +161,7 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
         </tbody>
       </table>
       <p className={cn(LINE, "m-0 px-6 py-3.5 text-[13px] leading-5 text-[#52525b] [&>b]:font-medium [&>b]:text-foreground")}>
-        <b>Zużycie</b> to koszt pracy modelu, który pokrywa rhytm. Zwykła odpowiedź to około 0,03 USD, a jadłospis na tydzień około 0,09 USD. Liczy się też nieudana odpowiedź, nawet gdy pytanie wraca. Gdy skończą się pytania albo
+        <b>Zużycie</b> to koszt pracy modelu, który pokrywa {APP_NAME}. Zwykła odpowiedź to około 0,03 USD, a jadłospis na tydzień około 0,09 USD. Liczy się też nieudana odpowiedź, nawet gdy pytanie wraca. Gdy skończą się pytania albo
         zużycie, asystent wraca pierwszego dnia następnego miesiąca.
       </p>
       <Foot text="Rocznie płacisz za 10 miesięcy">

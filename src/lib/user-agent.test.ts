@@ -24,12 +24,12 @@ describe("describeUserAgent", () => {
   });
 
   it("the desktop app on Windows", () => {
-    expect(describeUserAgent(`${CHROME_WINDOWS} RhytmDesktop/0.2.0`)).toEqual({ label: "rhytm · Windows", mobile: false });
+    expect(describeUserAgent(`${CHROME_WINDOWS} RhytmDesktop/0.2.0`)).toEqual({ label: "Humaday · Windows", mobile: false });
   });
 
   it("the phone app", () => {
-    expect(describeUserAgent("RhytmPhone/0.1.0 (iPhone)")).toEqual({ label: "rhytm · iPhone", mobile: true });
-    expect(describeUserAgent("RhytmPhone/0.1.0 (Android)")).toEqual({ label: "rhytm · Android", mobile: true });
+    expect(describeUserAgent("RhytmPhone/0.1.0 (iPhone)")).toEqual({ label: "Humaday · iPhone", mobile: true });
+    expect(describeUserAgent("RhytmPhone/0.1.0 (Android)")).toEqual({ label: "Humaday · Android", mobile: true });
   });
 
   it("Chrome on Windows", () => {

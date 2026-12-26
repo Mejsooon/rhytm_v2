@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import * as webpush from "web-push";
 import { z } from "zod";
 
+import { APP_NAME } from "@/lib/brand";
 import { createClient } from "@/lib/supabase/server";
 import { isPhoneToken, sendToPhones } from "./expo-push";
 import { FLAG_KEYS, type FlagColumn } from "./kinds";
@@ -152,14 +153,14 @@ export async function sendTestPush(): Promise<
 
   webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
   const payload = JSON.stringify({
-    title: "rhytm",
+    title: APP_NAME,
     body: "Powiadomienia działają ✓",
     tag: "test",
     url: "/ustawienia/powiadomienia",
   });
   const browsers = devices.filter(({ endpoint }) => !isPhoneToken(endpoint));
   const toPhones = sendToPhones(
-    devices.filter(({ endpoint }) => isPhoneToken(endpoint)).map(({ endpoint }) => ({ endpoint, kind: "test", title: "rhytm", body: "Powiadomienia działają ✓", tag: "test", url: "/ustawienia/powiadomienia" })),
+    devices.filter(({ endpoint }) => isPhoneToken(endpoint)).map(({ endpoint }) => ({ endpoint, kind: "test", title: APP_NAME, body: "Powiadomienia działają ✓", tag: "test", url: "/ustawienia/powiadomienia" })),
   );
   const results = await Promise.allSettled(
     browsers.map((device) =>

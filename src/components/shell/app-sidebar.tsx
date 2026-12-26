@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Check, Flame, Plus, Search, Settings, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { RhytmLogo } from "@/components/brand/rhytm-logo";
+import { Logo } from "@/components/brand/logo";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button, FIELD, Kbd } from "@/components/controls";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -282,7 +282,7 @@ export function AppSidebar({
         >
           <SidebarHeader className="items-center gap-0.5 p-0">
             <span className="grid h-10 flex-none place-items-center">
-              <RhytmLogo size={16} />
+              <Logo size={16} />
             </span>
             <SidebarMenu className="items-center">
               <SidebarMenuItem>
@@ -499,7 +499,7 @@ export function AppSidebar({
       <nav aria-label="Główna nawigacja" className="flex h-full flex-col bg-white px-2 py-3 text-sm text-foreground">
         <SidebarHeader className="gap-0 p-0">
           <div className="flex h-11 items-center gap-2 pr-1 pl-2">
-            <RhytmLogo size={26} withWordmark className="mr-auto" />
+            <Logo size={26} withWordmark className="mr-auto" />
           </div>
 
           <button

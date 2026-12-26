@@ -324,7 +324,7 @@
   }
 }
 
-/* Today section label (":: 02 · NAZWA · meta", Rhytm Data Design: .kk); <b> inside is darker.
+/* Today section label (":: 02 · NAZWA · meta", web mockups: .kk); <b> inside is darker.
    No text under 12 px, section headings (kk-13) 13 px */
 @utility kk-12 {
   font-family: var(--font-mono);

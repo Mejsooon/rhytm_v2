@@ -6,9 +6,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 
-import { RhytmLogo } from "@/components/brand/rhytm-logo";
+import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { SignOutForm } from "@/features/auth/sign-out-form";
+import { COMPANY_NAME } from "@/lib/brand";
 import { LandscapeScene } from "./landscape-scene";
 import { defaultScene, type AuthScene } from "./scenes";
 
@@ -55,7 +56,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
       >
         <div className="flex min-h-0 min-w-0 flex-col border-r border-black/[.07] px-10 pt-6 pb-5">
           <header className="flex h-9 flex-none items-center justify-between">
-            <RhytmLogo size={30} withWordmark />
+            <Logo size={30} withWordmark />
             {pathname === "/konto-usuniete" || pathname === "/zanim-zaczniesz" ? (
               <SignOutForm>
                 <Button type="submit" variant="ghost" className={ACTION}>
@@ -73,7 +74,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
             <div className="m-auto w-full max-w-[400px]">{children}</div>
           </main>
           <footer className="kk-12 flex flex-none gap-2">
-            <span>© {YEAR} rhytm</span>
+            <span>© {YEAR} {COMPANY_NAME}</span>
             <span aria-hidden="true">·</span>
             <Link href="/prywatnosc" className="text-inherit no-underline hover:text-foreground hover:underline">
               Prywatność
@@ -91,13 +92,8 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
           </footer>
         </div>
 
-        <aside aria-label="Panel obok formularza" className="relative flex min-w-0 flex-col items-start justify-end overflow-hidden bg-[#5c9fe0] max-[1100px]:hidden">
+        <aside aria-label="Panel obok formularza" className="relative flex min-w-0 flex-col items-start justify-end overflow-hidden bg-[#d6e7ee] max-[1100px]:hidden">
           <LandscapeScene target={scene.landscape} />
-          {/* Thin lines between the squares of the landscape */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_left,rgba(12,24,34,.13)_1px,transparent_1px),linear-gradient(to_top,rgba(12,24,34,.13)_1px,transparent_1px)] bg-size-[4px_4px] bg-bottom-left"
-          />
           <div data-plate="" className="relative w-[560px] max-w-full bg-white px-10 pt-9 pb-10 has-[[data-note]]:pb-8">
             <h2 className="m-0 font-[family-name:var(--font-dm-sans)] text-[52px] leading-[53px] font-medium tracking-[-.045em] text-balance text-[#101411]">{scene.title}</h2>
             <p className="m-0 mt-3.5 max-w-[440px] text-[17px] leading-[25px] text-[#4b544d]">{scene.text}</p>

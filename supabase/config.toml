@@ -259,15 +259,15 @@ otp_expiry = 3600
 
 # Szablony maili po polsku; linki prowadzą na /auth/confirm (token_hash + type)
 [auth.email.template.confirmation]
-subject = "Potwierdź swój adres e-mail w Rhytm"
+subject = "Potwierdź swój adres e-mail w Humaday"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.recovery]
-subject = "Ustaw nowe hasło w Rhytm"
+subject = "Ustaw nowe hasło w Humaday"
 content_path = "./supabase/templates/recovery.html"
 
 [auth.email.template.email_change]
-subject = "Potwierdź zmianę adresu e-mail w Rhytm"
+subject = "Potwierdź zmianę adresu e-mail w Humaday"
 content_path = "./supabase/templates/email_change.html"
 
 # Uncomment to customize email template
@@ -278,12 +278,12 @@ content_path = "./supabase/templates/email_change.html"
 # Powiadomienia o bezpieczeństwie konta
 [auth.email.notification.password_changed]
 enabled = true
-subject = "Hasło do Rhytm zostało zmienione"
+subject = "Hasło do Humaday zostało zmienione"
 content_path = "./supabase/templates/password_changed_notification.html"
 
 [auth.email.notification.email_changed]
 enabled = true
-subject = "Adres konta w Rhytm został zmieniony"
+subject = "Adres konta w Humaday został zmieniony"
 content_path = "./supabase/templates/email_changed_notification.html"
 
 [auth.sms]

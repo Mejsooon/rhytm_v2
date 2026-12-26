@@ -14,6 +14,7 @@ import { loginScene } from "@/components/auth/scenes";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
 import { signIn, type AuthFormState } from "./actions";
@@ -95,7 +96,7 @@ function SignInFields({ oauthError, lockedFor }: { oauthError: boolean; lockedFo
   const attemptsLeft = result?.left;
   return (
     <div className="flex flex-col gap-4">
-      <Head name="logowanie" title="Zaloguj się do rhytm">
+      <Head name="logowanie" title={`Zaloguj się do ${APP_NAME}`}>
         Wróć do swojego planu tygodnia.
       </Head>
 

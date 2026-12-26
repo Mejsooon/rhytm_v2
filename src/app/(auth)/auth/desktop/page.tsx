@@ -3,8 +3,9 @@ import { Suspense } from "react";
 
 import { DesktopReturn } from "@/features/auth/desktop-return";
 import { desktopLink } from "@/lib/auth/desktop-link";
+import { APP_NAME } from "@/lib/brand";
 
-export const metadata: Metadata = { title: "Powrót do aplikacji — rhytm" };
+export const metadata: Metadata = { title: `Powrót do aplikacji — ${APP_NAME}` };
 
 async function Screen({ searchParams }: { searchParams: PageProps<"/auth/desktop">["searchParams"] }) {
   return <DesktopReturn link={desktopLink((await searchParams).code)} />;

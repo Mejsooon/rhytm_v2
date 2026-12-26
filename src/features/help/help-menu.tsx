@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { APP_NAME } from "@/lib/brand";
 import { desktopBridge } from "@/lib/desktop";
 import { setFirstStepsHidden } from "@/features/today/actions";
 import { firstStepsCount } from "./actions";
@@ -39,7 +40,7 @@ const DESKTOP_SHORTCUTS: [string, string][] = [
 // Add larger changes at the top: the first date decides whether the badge is shown
 export const NEWS = [
   { date: "11.12.2026", title: "Nowy ekran Dziś", description: "Tryby dnia, szybkie dodawanie, przenoszenie bloków i podsumowanie dnia." },
-  { date: "10.12.2026", title: "Bez widoku telefonu", description: "Rhytm jest teraz dopracowywany na laptopa; telefon wróci osobno." },
+  { date: "10.12.2026", title: "Bez widoku telefonu", description: `${APP_NAME} jest teraz dopracowywany na laptopa; telefon wróci osobno.` },
   { date: "08.12.2026", title: "Dziś z potwierdzaniem bloków", description: "Zakończone bloki czekają na Twoje „zrobione” lub „pominięte”." },
   { date: "27.11.2026", title: "Kosz i nowe Ustawienia", description: "Przywracanie usuniętych stron i wierszy, ustawienia sejfu." },
   { date: "24.11.2026", title: "Subskrypcje z odnowieniami w kalendarzu", description: "Nowy szablon strony. Przypomnienie dzień przed odnowieniem." },
@@ -176,7 +177,7 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
           </DropdownMenuItem>
           <DropdownMenuSeparator className="mx-1.5 bg-black/[.07]" />
           <div className="px-2.5 py-1.5 text-xs text-muted-foreground">
-            Rhytm · wersja {VERSION} ·{" "}
+            {APP_NAME} · wersja {VERSION} ·{" "}
             <Link href="/regulamin" className="underline">
               Regulamin
             </Link>{" "}
@@ -209,7 +210,7 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
       {dialog === "news" && (
         <Dialog open onOpenChange={(o) => !o && close()}>
           <DialogContent className="gap-0 p-0 sm:max-w-[520px]" aria-describedby={undefined}>
-            {header("Co nowego", "Zmiany w rhytm z ostatnich tygodni.")}
+            {header("Co nowego", `Zmiany w ${APP_NAME} z ostatnich tygodni.`)}
             <ol className="relative m-0 mt-2.5 max-h-[50vh] list-none overflow-y-auto py-0 pr-5 pb-2.5 pl-9 before:absolute before:top-3.5 before:bottom-5 before:left-6 before:w-px before:bg-black/[.07]">
               {NEWS.map((n) => (
                 <li

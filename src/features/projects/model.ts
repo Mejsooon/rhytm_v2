@@ -1,6 +1,7 @@
 import { formatDatePl, MONTHS, type IsoDate } from "@/components/controls/calendar-math";
 import { addDays, viewRange, weekdayOf } from "@/features/calendar/view-range";
 import { plPlural } from "@/features/sport/model";
+import { APP_NAME } from "@/lib/brand";
 import { formatClockTime } from "@/lib/time/timezones";
 
 export type ProjectStatus = "plan" | "wip" | "hold" | "done";
@@ -169,7 +170,7 @@ export function conditionTip(c: Condition, p: Project, today: IsoDate): string {
     // the start day does not start the project by itself
     return `Planowany — kondycję policzymy ${p.start > today ? `od startu ${dm(p.start)}` : "po „Zacznij teraz”"}.`;
   }
-  if (!p.due) return "Bez terminu — dodaj termin, żeby rhytm policzył kondycję.";
+  if (!p.due) return `Bez terminu — dodaj termin, żeby ${APP_NAME} policzył kondycję.`;
   if (c.total === 0) return "Brak zadań — dodaj je na stronie projektu, żeby policzyć tempo.";
   if (c.key === "all") return "Wszystkie zadania zrobione. Zakończ projekt z menu albo dopisz kolejne.";
   if (c.key === "new") {

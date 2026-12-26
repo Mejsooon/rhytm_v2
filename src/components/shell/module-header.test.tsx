@@ -20,20 +20,20 @@ describe("ModuleHeader", () => {
     expect(web).toHaveClass("text-sm", "font-medium", "text-foreground");
     const header = web!.closest("header")!;
     expect(header).toHaveClass("min-h-14", "border-b", "border-border", "px-8", "py-2", "bg-white");
-    expect(header).toHaveTextContent("rhytm/Kalendarz");
+    expect(header).toHaveTextContent("Humaday/Kalendarz");
     expect(header).not.toHaveTextContent("Moduły");
 
     const breadcrumbs = within(header).getByRole("navigation", { name: "Okruszki" });
     expect(breadcrumbs).toHaveClass("gap-2", "text-sm", "text-muted-foreground");
     expect(breadcrumbs.firstElementChild).toBe(within(breadcrumbs).getByRole("button", { name: "Schowaj pasek boczny" }));
-    expect(within(breadcrumbs).getByRole("link", { name: "rhytm" })).toHaveAttribute("href", "/dzis");
+    expect(within(breadcrumbs).getByRole("link", { name: "Humaday" })).toHaveAttribute("href", "/dzis");
   });
 
   it("webParent is between the app name and the title", () => {
     render(<ModuleHeader title="Books" webParent="Moduły" />);
     const web = screen.getByRole("heading", { level: 1, name: "Books" });
     expect(web).toHaveClass("text-sm", "font-medium", "text-foreground");
-    expect(web!.closest("header")).toHaveTextContent("rhytm/Moduły/Books");
+    expect(web!.closest("header")).toHaveTextContent("Humaday/Moduły/Books");
   });
 
   it("webMeta is right after the title, webAction on the right", () => {
@@ -75,13 +75,13 @@ describe("ModuleHeader", () => {
     );
     const header = screen.getByRole("heading", { level: 1, name: "Dziś" }).closest("header")!;
     const toggle = within(header).getByRole("button", { name: "Schowaj pasek boczny" });
-    const rhytm = within(header).getByRole("link", { name: "rhytm" });
+    const home = within(header).getByRole("link", { name: "Humaday" });
     const clock = within(header).getByText("zegar");
     const bell = within(header).getByRole("button", { name: /Powiadomienia/ });
     const action = within(header).getByRole("button", { name: "Dodaj blok" });
     const before = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    expect(before(toggle, rhytm)).toBe(true);
-    expect(before(rhytm, clock)).toBe(true);
+    expect(before(toggle, home)).toBe(true);
+    expect(before(home, clock)).toBe(true);
     expect(before(clock, bell)).toBe(true);
     expect(before(bell, action)).toBe(true);
   });

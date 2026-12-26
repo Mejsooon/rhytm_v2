@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { APP_NAME } from "@/lib/brand";
 import { desktopBridge } from "@/lib/desktop";
 import { Row, RowError, Section, Toggle } from "./section";
 
@@ -27,7 +28,7 @@ export function DesktopCard({ nr }: { nr: string }) {
 
   return (
     <Section testId="desktop-card" nr={nr} title="Aplikacja" description="Ustawienia programu na tym komputerze." meta={info ? `${info.version} · ${info.system}` : undefined}>
-      <Row title="Start z systemem" description="Po włączeniu komputera rhytm czeka przy zegarze, bez otwierania okna">
+      <Row title="Start z systemem" description={`Po włączeniu komputera ${APP_NAME} czeka przy zegarze, bez otwierania okna`}>
         <Toggle label="Start z systemem" checked={info?.startWithSystem ?? false} disabled={!info} onChange={(on) => void change(on)} />
       </Row>
       <RowError>{error && "System nie pozwolił na tę zmianę. Sprawdź ustawienia autostartu."}</RowError>

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { takeExport } from "@/lib/auth/attempt-limit";
+import { APP_NAME } from "@/lib/brand";
 import { safeTimezone } from "@/lib/time/timezones";
 import { createClient } from "@/lib/supabase/server";
 
@@ -196,7 +197,7 @@ export async function GET() {
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="rhytm-export-${date}.json"`,
+      "Content-Disposition": `attachment; filename="${APP_NAME.toLowerCase()}-export-${date}.json"`,
       "Cache-Control": "no-store",
     },
   });

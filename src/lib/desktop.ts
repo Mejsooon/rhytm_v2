@@ -9,7 +9,7 @@ export type DesktopBridge = {
   setStartWithSystem(on: boolean): Promise<boolean>;
   // Since 0.4.0, like the "check-notifications" command and `notifications` above
   setNotifications?(on: boolean): Promise<void>;
-  // Shows nothing while they are off. A click opens the address, only inside rhytm
+  // Shows nothing while they are off. A click opens the address, only inside the app
   notify?(notification: { title: string; body: string; url: string }): Promise<void>;
   // Remembers what is in the clipboard now, so that clearSecret clears only that
   secretCopied(): Promise<void>;

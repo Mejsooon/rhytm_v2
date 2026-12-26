@@ -4,10 +4,11 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { RestoreAccount } from "@/features/settings/restore-account";
+import { APP_NAME } from "@/lib/brand";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 
-export const metadata: Metadata = { title: "Konto czeka na usunięcie — rhytm" };
+export const metadata: Metadata = { title: `Konto czeka na usunięcie — ${APP_NAME}` };
 
 // The proxy lets in only a signed-in user with a deletion request; without one we go back to the app
 async function Screen() {

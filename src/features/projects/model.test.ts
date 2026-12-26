@@ -88,7 +88,7 @@ describe("condition", () => {
     expect(tip(p("ns"))).toEqual(["none", "—", "Planowany — kondycję policzymy od startu 05.01."]);
     expect(tip(makeProject({ status: "plan", start: "2026-11-01" }))[2]).toBe("Planowany — kondycję policzymy po „Zacznij teraz”.");
     expect(tip(makeProject({ status: "plan" }))[2]).toBe("Planowany, bez dat — dodaj start i termin.");
-    expect(tip(emptyProject)[2]).toBe("Bez terminu — dodaj termin, żeby rhytm policzył kondycję.");
+    expect(tip(emptyProject)[2]).toBe("Bez terminu — dodaj termin, żeby Humaday policzył kondycję.");
     expect(tip(makeProject({ due: "2026-11-01" }))).toEqual(["none", "—", "Brak zadań — dodaj je na stronie projektu, żeby policzyć tempo."]);
   });
 

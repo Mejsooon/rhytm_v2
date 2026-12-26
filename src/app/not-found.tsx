@@ -5,6 +5,7 @@ import { NotFoundSearch } from "@/components/errors/not-found-search";
 import { AppShell } from "@/components/shell/app-shell";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { NotificationBell } from "@/features/notifications/inbox";
+import { APP_NAME } from "@/lib/brand";
 
 // Outside the (app) group, so the shell is added here, only for a signed-in user (requireUser=false: a guest sees just
 // the content). The header uses <nav>, because ModuleHeader would add a second <h1> next to the 404 title.
@@ -17,7 +18,7 @@ export default function NotFound() {
           className="flex items-center gap-1.5 text-sm text-muted-foreground"
         >
           <HeaderSidebarToggle />
-          <span>rhytm</span>
+          <span>{APP_NAME}</span>
           <span aria-hidden="true">/</span>
           <b aria-current="page" className="font-medium text-foreground">
             404

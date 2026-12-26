@@ -86,7 +86,7 @@ textarea:focus{outline:2px solid #3f7350;outline-offset:1px}
 
 .o-mi{text-decoration:none}
 
-/* ===== nowy styl (Rhytm Data Design): tokeny i wzory z src/components/ui ===== */
+/* ===== nowy styl (Humaday Web Design): tokeny i wzory z src/components/ui ===== */
 .o-ov{--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mut:rgba(0,0,0,.04);--mono:"Geist Mono",ui-monospace,monospace}
 .o-shade{background:rgba(0,0,0,.5)}
 .o-panel{border:1px solid var(--bd);border-radius:10px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
@@ -156,7 +156,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <button type="button" role="menuitem" class="o-mi" onClick="{{goIdea}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Wyślij opinię</button>
       <button type="button" role="menuitem" class="o-mi" onClick="{{goBug}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Zgłoś błąd</button>
       <div class="o-sep" role="separator"></div>
-      <div class="o-hm-f o-xs o-mut">Rhytm · wersja 0.1.0 · <a href="#">Regulamin</a> · <a href="#">Prywatność</a></div>
+      <div class="o-hm-f o-xs o-mut">Humaday · wersja 0.1.0 · <a href="#">Regulamin</a> · <a href="#">Prywatność</a></div>
     </div>
   </sc-if>
 
@@ -165,7 +165,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <!-- shadcn Dialog -->
     <section class="o-panel o-dlg" role="dialog" aria-modal="true" aria-labelledby="hd-t" onKeyDown="{{esc}}">
       <sc-if value="{{vFeedback}}" hint-placeholder-val="{{false}}">
-        <div class="o-dh"><div><h2 id="hd-t">Wyślij opinię</h2><p class="o-sm o-mut">Czytamy każdą. Odpowiadamy z kontakt@rhytm.pl.</p></div><button type="button" class="o-btn o-ic o-g" aria-label="Zamknij" onClick="{{close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+        <div class="o-dh"><div><h2 id="hd-t">Wyślij opinię</h2><p class="o-sm o-mut">Czytamy każdą. Odpowiadamy z kontakt@humaday.com.</p></div><button type="button" class="o-btn o-ic o-g" aria-label="Zamknij" onClick="{{close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
         <div class="o-db">
           <div class="o-seg" role="radiogroup" aria-label="Rodzaj"><button type="button" role="radio" aria-checked="{{kIdea}}" onClick="{{setIdea}}">Pomysł</button><button type="button" role="radio" aria-checked="{{kBug}}" onClick="{{setBug}}">Błąd</button><button type="button" role="radio" aria-checked="{{kOther}}" onClick="{{setOther}}">Inne</button></div>
           <label class="o-fld"><span class="o-lbl">{{fieldLabel}}</span><textarea rows="5" placeholder="{{ph}}" value="{{txt}}" onChange="{{onTxt}}"></textarea></label>
@@ -196,10 +196,10 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <div class="o-df"><button type="button" class="o-btn" onClick="{{close}}">Zamknij</button></div>
       </sc-if>
       <sc-if value="{{vNews}}" hint-placeholder-val="{{false}}">
-        <div class="o-dh"><div><h2 id="hd-t">Co nowego</h2><p class="o-sm o-mut">Zmiany w rhytm z ostatnich tygodni.</p></div><button type="button" class="o-btn o-ic o-g" aria-label="Zamknij" onClick="{{close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+        <div class="o-dh"><div><h2 id="hd-t">Co nowego</h2><p class="o-sm o-mut">Zmiany w Humaday z ostatnich tygodni.</p></div><button type="button" class="o-btn o-ic o-g" aria-label="Zamknij" onClick="{{close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
         <ol class="o-tl" style="max-height: 50vh; overflow: auto">
           <li><span class="o-tl-d o-num">11.12.2026</span><b>Nowy ekran Dziś</b><span class="o-sm o-mut">Tryby dnia, szybkie dodawanie, przenoszenie bloków i podsumowanie dnia.</span></li>
-          <li><span class="o-tl-d o-num">10.12.2026</span><b>Bez widoku telefonu</b><span class="o-sm o-mut">Rhytm jest teraz dopracowywany na laptopa; telefon wróci osobno.</span></li>
+          <li><span class="o-tl-d o-num">10.12.2026</span><b>Bez widoku telefonu</b><span class="o-sm o-mut">Humaday jest teraz dopracowywany na laptopa; telefon wróci osobno.</span></li>
           <li><span class="o-tl-d o-num">08.12.2026</span><b>Dziś z potwierdzaniem bloków</b><span class="o-sm o-mut">Zakończone bloki czekają na Twoje „zrobione” lub „pominięte”.</span></li>
           <li><span class="o-tl-d o-num">27.11.2026</span><b>Kosz i nowe Ustawienia</b><span class="o-sm o-mut">Przywracanie usuniętych stron i wierszy, ustawienia sejfu.</span></li>
           <li><span class="o-tl-d o-num">24.11.2026</span><b>Subskrypcje z odnowieniami w kalendarzu</b><span class="o-sm o-mut">Nowy szablon strony. Przypomnienie dzień przed odnowieniem.</span></li>

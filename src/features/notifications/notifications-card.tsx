@@ -9,6 +9,7 @@ import { useAutosave } from "@/features/settings/autosave";
 import { BTN_S, Foot, hourOptions, Pick, Row, RowError, Section, Toggle } from "@/features/settings/section";
 import { useHealthConsent } from "@/features/health/health-gate";
 import { plPlural } from "@/features/sport/model";
+import { APP_NAME } from "@/lib/brand";
 import { describeUserAgent } from "@/lib/user-agent";
 import { saveNotificationSettings, sendTestPush } from "./actions";
 import { DesktopChannels } from "./desktop-channels";
@@ -112,7 +113,7 @@ const CAPTIONS: Record<Exclude<PushStatus, "on">, string> = {
   off: "Wyłączone. Przypomnienia zobaczysz tylko pod dzwonkiem",
   unconfigured: "Push nie jest jeszcze skonfigurowany",
   unsupported: "Ta przeglądarka nie obsługuje powiadomień push",
-  "ios-install": "Na iPhonie push działa po dodaniu rhytm do ekranu głównego",
+  "ios-install": `Na iPhonie push działa po dodaniu ${APP_NAME} do ekranu głównego`,
   blocked: "Zablokowane w przeglądarce. Kliknij kłódkę obok adresu i zezwól na powiadomienia",
 };
 

@@ -5,9 +5,10 @@ import { Suspense } from "react";
 
 import { StartForm } from "@/features/health/start-form";
 import { pathAfterLogin } from "@/lib/auth/next-path";
+import { APP_NAME } from "@/lib/brand";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Zanim zaczniesz — rhytm" };
+export const metadata: Metadata = { title: `Zanim zaczniesz — ${APP_NAME}` };
 
 async function Screen() {
   await connection();

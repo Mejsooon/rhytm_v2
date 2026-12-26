@@ -6,9 +6,10 @@ import { Suspense } from "react";
 
 import { BTN_L, Head, HeadIcon } from "@/components/auth/parts";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/lib/brand";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "E-mail potwierdzony — rhytm" };
+export const metadata: Metadata = { title: `E-mail potwierdzony — ${APP_NAME}` };
 
 async function AccountEmail() {
   await connection();

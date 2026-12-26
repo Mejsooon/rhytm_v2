@@ -1,19 +1,20 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-24 (telefon: zmiany w kalendarzu). Skrócony 23.12: pełna historia etapów jest w dziennikach i w gicie (`git show 8658ab86:docs/superpowers/stan-projektu.md`).
+Ostatnia aktualizacja: 2026-12-26 (nowa marka w webie). Skrócony 23.12: pełna historia etapów jest w dziennikach i w gicie (`git show 8658ab86:docs/superpowers/stan-projektu.md`).
 
 ## Gdzie jesteśmy
 
 **Web jest zbudowany i na produkcji:** Dziś, Kalendarz, Sport, Nawyki i sen, Pieniądze, Nauka, Projekty, Odżywianie, Podróże, Hasła, Strony, asystent (etapy 1–6), konto, onboarding, Ustawienia i Kosz. Mejson potwierdził 23.12, że funkcje działają, także mapa, zdjęcia i głosówki.
 
 - **Baza:** wszystkie migracje do `20270119100000_health_export` są na produkcji (sprawdzone 23.12). Nie cofać aplikacji do starszych wersji: nie znają nowszych danych.
-- **Makiety:** kanwa „Rhytm Web Design”, jej kopia (241 plików) i aplikacja są zgodne. Świadome uproszczenia: `makiety-porownanie-2026-12-23.md`.
+- **Makiety:** kanwa „Humaday Web Design”, jej kopia i aplikacja są zgodne. Świadome uproszczenia: `makiety-porownanie-2026-12-23.md`.
 - **Bezpieczeństwo:** poprawki po przeglądzie, CSP bez nonce, zgoda na dane o zdrowiu i wiek 16+ są w `main` (PR 193–200).
 - **Aplikacja na Windows:** pakiety 1–5 z sześciu są w `main` (PR 206–211): okno, instalator bez podpisu, logowanie Google przez przeglądarkę, ikona przy zegarze, skróty, start z systemem, powiadomienia systemowe, widok 80%, wydania z tagu i aktualizacje w tle. Wszystkie pięć Mejson sprawdził (23–24.12), także aktualizację z 0.5.0 na 0.5.1. Wydania: GitHub Releases. Projekt: `specs/2026-12-23-aplikacja-desktopowa-design.md`.
 - **Asystent** działa tylko na kontach z `profiles.assistant_enabled`.
 
 ## W toku
 
+- `feat/web-brand`: nowa marka w webie (nazwa „Humaday”, okrągłe logo, rysunki z linii). Nazwa jest w `src/lib/brand.ts`, logo w `src/components/brand/logo-paths.ts`, ikony robi `node scripts/brand/render.mjs`. Po scaleniu Mejson wkleja szablony maili (`docs/setup.md`, krok 2.7). Osobne etapy: telefon, program na komputer, adresy i domeny, baza.
 - `docs/strona-asystent-plany` (PR 144): dzienniki strony, filmów i rolek z innych rozmów. Nie zamykać ani nie usuwać, bo tych wpisów nie ma w `main`. Scalenie wymaga połączenia dzienników z 19 i 21–23.12.
 - `docs/makiety-dzis-2212`: makiety telefonu i ich dziennik, osobna rozmowa.
 
@@ -27,6 +28,7 @@ Nie zaczęte: płatności, dostęp do danych przez MCP i moduł „Filmy i seria
 
 ## Czeka na Mejsona
 
+- Skrzynka `kontakt@humaday.com`: dopóki nie działa, aplikacja i maile mają `kontakt@rhytm.pl`, a makiety już nowy adres.
 - Konto Apple Developer (99 USD rocznie) przed betą i ktoś z Makiem na godzinny test.
 - Logowanie dwuetapowe na GitHubie: niepotwierdzone, czy włączone.
 - „Do decyzji” z nowych układów w dziennikach 21 i 22.12. Koszt pomyłki jest prawie wszędzie mały. Dwa punkty wymagają wyboru: wybór istniejącego bloku w oknie zadania (Projekty) i liczba pytań w opisie planu Ultra.
