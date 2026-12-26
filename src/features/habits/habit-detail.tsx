@@ -26,6 +26,7 @@ import { showLimit } from "@/features/plan/limits";
 import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { useSportClock } from "@/features/sport/use-sport-clock";
+import { APP_NAME } from "@/lib/brand";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { addHabitNote, deleteHabitNote, setHabitArchived, setHabitPinned, undoHabitArchive } from "./actions";
@@ -232,7 +233,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
         <nav aria-label="Okruszki" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
           <HeaderSidebarToggle />
           <Link href="/dzis" className={CRUMB}>
-            rhytm
+            {APP_NAME}
           </Link>
           <span aria-hidden="true">/</span>
           <Link href="/nawyki" className={cn(CRUMB, "flex-none")}>

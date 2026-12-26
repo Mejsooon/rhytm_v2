@@ -176,6 +176,24 @@ describe("vault crypto", () => {
     TIMEOUT,
   );
 
+  // Written before the app changed its name. If this fails, saved passwords no longer open: bring back the old text in
+  // additionalData instead of updating the values here.
+  it(
+    "opens a secret saved before the app changed its name",
+    async () => {
+      const material = {
+        kdf: { alg: "PBKDF2-SHA-256" as const, iterations: 600000 as const, salt: "qG2VYlBzDznV5bgUGQKJ/Q==" },
+        wrapped_key: "c0iv0Fh4jpK6p8o5YKM8QZqVdA3Itz+0toByWHTIZvJ0tFD49+ZfLciIJwIDr1uB",
+        wrap_iv: "y2lHWM4CYV5r+Izn",
+      };
+      const saved = { v: 1 as const, g: 2, iv: "YkKYdlfGePImZyYi", ct: "q83bRbYScjV36g4Y/OW8WT8qqIcukKiKdAuSHHtmSipuH7FqEqqZE8kMSw==" };
+      const key = await unwrapDataKey(MASTER_PASSWORD, material);
+      expect(key).not.toBeNull();
+      expect(await decryptSecret(key!, saved)).toBe("zapisane-przed-zmiana-nazwy");
+    },
+    TIMEOUT,
+  );
+
   it("isSecretValue rejects a string, a missing g and an iv of another length", () => {
     const iv12 = btoa("a".repeat(12));
     const ct = btoa("b".repeat(20));

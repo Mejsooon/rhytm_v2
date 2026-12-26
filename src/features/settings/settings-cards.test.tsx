@@ -157,7 +157,7 @@ describe("account dialogs", () => {
 
     it("Ultra account has no limits and nothing to buy", () => {
       render(<PlanView plan="ultra" usage={usage} assistant />);
-      expect(screen.getByText("Rhytm Ultra")).toBeInTheDocument();
+      expect(screen.getByText("Humaday Ultra")).toBeInTheDocument();
       expect(screen.getByText("bez limitu")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Przejdź na/ })).not.toBeInTheDocument();
     });
@@ -177,7 +177,7 @@ describe("account dialogs", () => {
       expect(screen.getByText("Asystent · ułożone plany")).toBeInTheDocument();
       await user.click(screen.getByRole("radio", { name: /Rocznie/ }));
       await user.click(screen.getByRole("button", { name: "Przejdź na Ultra · 590 zł / rok" }));
-      expect(screen.getByRole("dialog")).toHaveTextContent("Rhytm Ultra");
+      expect(screen.getByRole("dialog")).toHaveTextContent("Humaday Ultra");
       expect(screen.getByRole("dialog")).toHaveTextContent("590 zł");
       expect(screen.getByRole("dialog")).toHaveTextContent("Płatności będą dostępne wkrótce");
     });

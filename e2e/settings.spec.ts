@@ -348,14 +348,14 @@ test.describe("settings: account and security", () => {
       card.getByRole("button", { name: "Pobierz .json" }).click(),
     ]);
     expect(download.suggestedFilename()).toMatch(
-      /^rhytm-export-\d{4}-\d{2}-\d{2}\.json$/,
+      /^humaday-export-\d{4}-\d{2}-\d{2}\.json$/,
     );
     const json = JSON.parse(await readFile(await download.path(), "utf8"));
     expect(json.format).toBe("rhytm-eksport");
     expect(json.konto.email).toBe(email.toLowerCase());
     expect(Array.isArray(json.tabele.profiles)).toBe(true);
     expect(json.tabele.profiles).toHaveLength(1);
-    await expect(card.getByText(/^Pobrano rhytm-export-/)).toBeVisible();
+    await expect(card.getByText(/^Pobrano humaday-export-/)).toBeVisible();
     await expect(
       card.getByRole("button", { name: "Pobierz ponownie" }),
     ).toBeVisible();

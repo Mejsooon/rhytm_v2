@@ -706,7 +706,7 @@ a.mit{text-decoration:none;color:#18181b}
 .wn-why b{font-weight:600;color:#18181b}
 .arh{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:10px;background:#eef2fd;border:1px solid #d3ddfa;color:#1d3b8f;font-size:13px;line-height:18px}
 .arh span{flex:1;min-width:0}
-/* ===== Rhytm Data Design: kalendarz w nowym stylu (tokeny i wzory z src/components/ui) ===== */
+/* ===== Humaday Web Design: kalendarz w nowym stylu (tokeny i wzory z src/components/ui) ===== */
 .cm{--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mut:rgba(0,0,0,.04);--mono:"Geist Mono",ui-monospace,monospace;background:#fafafa}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .top{border-bottom-color:var(--bd)}
@@ -808,7 +808,7 @@ a.mit{text-decoration:none;color:#18181b}
 .sb-pm [aria-checked="true"] svg{visibility:visible}
 @media (prefers-reduced-motion:reduce){.sb-pm.in{animation:none}}
 .sb-u{border-top-color:var(--bd)}
-/* ===== Nawyki i sen w stylu przyrządu (Rhytm Data Design) ===== */
+/* ===== Nawyki i sen w stylu przyrządu (Humaday Web Design) ===== */
 .page{max-width:1240px}
 .sx-kk{font-family:var(--mono);font-size:11px;line-height:14px;letter-spacing:.07em;text-transform:uppercase;color:#6b6b73;white-space:nowrap}
 .sx-kk b{font-weight:500;color:#18181b}
@@ -999,7 +999,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <!-- Sidebar: shadcn Sidebar (sidebar-07) -->
   <nav class="sb" aria-label="Główna nawigacja">
     <div style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px">
-      <img src="/_blob/488d70efcfa2147c05d803b8dc86a7ff" alt="rhytm" style="height: 26px; width: auto; display: block; flex: none">
+      <img src="/_blob/d6bceafd5b72652d3f7a0969e3c78f68" alt="Humaday" style="height: 26px; width: auto; display: block; flex: none">
 
     </div>
     <a href="#" class="sb-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Szukaj<span class="kbd">Ctrl K</span></a>
@@ -1031,7 +1031,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   </nav>
   <main class="main" id="tresc" onKeyDown="{{escKey}}">
     <header class="top">
-      <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">rhytm</a><span aria-hidden="true">/</span><b>Nawyki i sen</b></div>
+      <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">Humaday</a><span aria-hidden="true">/</span><b>Nawyki i sen</b></div>
       <div class="acts"><dc-import name="CMAskSwitch" hint-size="176px,34px"></dc-import><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><a href="CMHabitsArchive.dc.html" class="btn g">Archiwum<span class="cnt num">{{archN}}</span></a><sc-if value="{{hcYes}}" hint-placeholder-val="{{true}}"><button type="button" class="btn" onClick="{{goSleep}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>Wpis snu</button></sc-if><button type="button" class="btn p" onClick="{{goAdd}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj nawyk</button></div>
     </header>
     <div class="page">
@@ -1136,7 +1136,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             </div>
           </section>
 </sc-if>
-          <sc-if value="{{hcNo}}" hint-placeholder-val="{{false}}"><section class="sx-pn rise" style="animation-delay: 160ms"><div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 24px; text-align: center"><span style="display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #e4e4e7; border-radius: 8px; background: #fff; color: #52525b; box-shadow: 0 1px 2px rgba(16,24,40,.05)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/><path d="M3.220 13H9.5l.5-1 2 4.5 2-7 1.5 3.500h5.270"/></svg></span><h2 style="margin: 0; font-family: inherit; font-size: 16px; line-height: 1.3; font-weight: 600; letter-spacing: 0">Sen: potrzebna Twoja zgoda</h2><p style="margin: 0; max-width: 460px; font-size: 14px; line-height: 20px; color: #52525b">To dane o zdrowiu. Klikając „Włącz”, potwierdzasz: Zgadzam się, żeby rhytm zapisywał i pokazywał moje dane o zdrowiu: sen, treningi, posiłki, wagę i wzrost. Zgodę cofniesz w Ustawieniach, w zakładce Konto.</p><div style="display: flex; gap: 8px; margin-top: 8px"><button type="button" class="btn p" onClick="{{hcOpen}}">Włącz</button></div></div></section></sc-if>
+          <sc-if value="{{hcNo}}" hint-placeholder-val="{{false}}"><section class="sx-pn rise" style="animation-delay: 160ms"><div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 24px; text-align: center"><span style="display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #e4e4e7; border-radius: 8px; background: #fff; color: #52525b; box-shadow: 0 1px 2px rgba(16,24,40,.05)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/><path d="M3.220 13H9.5l.5-1 2 4.5 2-7 1.5 3.500h5.270"/></svg></span><h2 style="margin: 0; font-family: inherit; font-size: 16px; line-height: 1.3; font-weight: 600; letter-spacing: 0">Sen: potrzebna Twoja zgoda</h2><p style="margin: 0; max-width: 460px; font-size: 14px; line-height: 20px; color: #52525b">To dane o zdrowiu. Klikając „Włącz”, potwierdzasz: Zgadzam się, żeby Humaday zapisywał i pokazywał moje dane o zdrowiu: sen, treningi, posiłki, wagę i wzrost. Zgodę cofniesz w Ustawieniach, w zakładce Konto.</p><div style="display: flex; gap: 8px; margin-top: 8px"><button type="button" class="btn p" onClick="{{hcOpen}}">Włącz</button></div></div></section></sc-if>
 
           <section class="sx-pn rise" style="animation-delay: 200ms" aria-labelledby="hm-t">
             <div class="sx-ph"><span class="sx-kk" id="hm-t">:: 05 · <b>Historia nawyków</b> · 26 tygodni</span><div class="tabs" role="tablist" aria-label="Nawyk"><sc-for list="{{hmOpts}}" as="o" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{o.on}}" title="{{o.t}}" onClick="{{o.pick}}"><span class="hm-n">{{o.t}}</span></button></sc-for><sc-if value="{{hmMore}}" hint-placeholder-val="{{true}}"><span class="anc"><button type="button" aria-haspopup="menu" aria-expanded="{{hmMoE}}" aria-selected="{{hmMoS}}" onClick="{{hmMoGo}}"><span class="hm-n">{{hmMoT}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hmMoOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hmMoX}}"></span><div class="menu hm-mn" role="menu"><sc-for list="{{hmRest}}" as="o" hint-placeholder-count="3"><button type="button" role="menuitemradio" class="mit sm1" aria-checked="{{o.on}}" onClick="{{o.pick}}">{{o.t}}</button></sc-for></div></sc-if></span></sc-if></div></div>
@@ -1304,7 +1304,7 @@ class Component extends DCLogic {
     return { ...this.renderValsSb(), ...sec('Str') };
   }
   renderValsSb() {
-    // nowy układ (Rhytm Data Design): odczyt sześciu liczb z danych starego ekranu
+    // nowy układ (Humaday Web Design): odczyt sześciu liczb z danych starego ekranu
     const v = this.renderVals0();
     const done = +v.doneN || 0, due = +v.dueN || 0;
     const st = (v.stats || []).map((s) => ({ k: s.k, v: s.v, u: String(s.u || '').trim(), bar: false, p: '0', dS: '', d: s.d || s.sub, dC: 'sx-rod' + (String(s.dC).indexOf('up') >= 0 ? ' up' : String(s.dC).indexOf('dn') >= 0 ? ' dn' : ''), sub: s.d ? s.sub : '' }));

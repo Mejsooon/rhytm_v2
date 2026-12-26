@@ -205,6 +205,11 @@ describe("POST /api/cron/powiadomienia", () => {
     expect([payload.title.length, payload.body.length]).toEqual([300, 1000]);
   });
 
+  it("a habit reminder has the current name of the app", async () => {
+    await POST(makeRequest({ notifications: [waterHabit] }));
+    expect(JSON.parse(sendNotification.mock.calls[0][1]).title).toBe("Humaday");
+  });
+
   it("more than 1000 rows all go out", async () => {
     const res = await POST(makeRequest({ notifications: Array.from({ length: 1001 }, () => waterHabit) }));
     expect(await res.json()).toMatchObject({ sent: 1001 });

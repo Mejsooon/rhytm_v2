@@ -17,6 +17,7 @@ import { NotificationBell } from "@/features/notifications/inbox";
 import { isUnlimited, LIMIT_INFO, planLabel, showLimit, type Plan } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { foldText } from "@/features/pages/table-model";
 import { setHabitArchived, undoHabitArchive } from "./actions";
@@ -128,7 +129,7 @@ export function HabitsArchive({
         <nav aria-label="Okruszki" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
           <HeaderSidebarToggle />
           <Link href="/dzis" className={CRUMB}>
-            rhytm
+            {APP_NAME}
           </Link>
           <span aria-hidden="true">/</span>
           <Link href="/nawyki" className={CRUMB}>

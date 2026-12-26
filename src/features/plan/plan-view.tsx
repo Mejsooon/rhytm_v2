@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Pill, Row, Section, Seg } from "@/features/settings/section";
 import { SportDialog } from "@/features/sport/sport-dialog";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { ASSISTANT_LIMITS, COST_LIMITS } from "@/features/assistant/limits";
 import { ACCOUNT_MODULES } from "@/features/modules/model";
@@ -30,7 +31,7 @@ const COMING_SOON = [
 const OPTIONAL_MODULES = ACCOUNT_MODULES.map((m) => m.label).join(", ");
 
 const ASSISTANT_ROWS = [
-  { name: "Asystent · pytania do modelu rhytm", kind: "question" },
+  { name: `Asystent · pytania do modelu ${APP_NAME}`, kind: "question" },
   { name: "Asystent · ułożone plany", kind: "plan" },
 ] as const;
 const perMonth = (n: number) => `${n} / mies.`;
@@ -79,7 +80,7 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
             <CreditCard className="size-[15px]" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <b className="font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-semibold tracking-[-.02em]">{`Rhytm ${label}`}</b>
+            <b className="font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-semibold tracking-[-.02em]">{`${APP_NAME} ${label}`}</b>
             <span className="truncate font-mono text-xs tracking-[.05em] text-muted-foreground">
               {pro ? "bez opłat, dopóki płatności nie są aktywne" : "0 zł · na zawsze · bez karty"}
             </span>
@@ -241,8 +242,8 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
 
       {buying && (
         <SportDialog
-          kk={`:: Plan · Rhytm ${planLabel[buying]}`}
-          title={`Przejdź na Rhytm ${planLabel[buying]}`}
+          kk={`:: Plan · ${APP_NAME} ${planLabel[buying]}`}
+          title={`Przejdź na ${APP_NAME} ${planLabel[buying]}`}
           description={
             buying === "ultra"
               ? `Wszystko z Pro, do tego ${ASSISTANT_LIMITS.ultra.question} pytań i ${ASSISTANT_LIMITS.ultra.plan} ułożonych planów w miesiącu.`
@@ -259,7 +260,7 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
             <Seg label={`Okres rozliczenia ${planLabel[buying]}`} value={period} onChange={setPeriod} options={PERIODS} />
             <dl className="m-0 w-full rounded-[8px] border border-black/[.07] text-[13.5px]">
               {[
-                ["Plan", `Rhytm ${planLabel[buying]}`],
+                ["Plan", `${APP_NAME} ${planLabel[buying]}`],
                 ["Okres", period === "month" ? "miesięcznie" : "rocznie · 12 mies."],
                 ["Cena", PRICE[buying][period]],
               ].map(([k, v], i) => (

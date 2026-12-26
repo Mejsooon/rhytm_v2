@@ -79,7 +79,7 @@ body.ak-on main [role="tooltip"],body.ak-on main .ro-tip,body.ak-on main .pf-tip
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"on":{"editor":"boolean","default":true},"limit":{"editor":"boolean","default":false},"demo":{"editor":"string","default":""},"act":{"editor":"boolean","default":false},"onToggle":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1200,"height":800}}'>
 // Co asystent „widzi” w klikniętym miejscu i jak zaczyna. Na makiecie odpowiedzi są zapisane; w aplikacji pisze je model
-// z instrukcją rhytm: najpierw pyta, potem zauważa, rad daje mało, jedno pytanie naraz, bez pochwał na zapas.
+// z instrukcją Humaday: najpierw pyta, potem zauważa, rad daje mało, jedno pytanie naraz, bez pochwał na zapas.
 const CTX = [
   // Kalendarz: blok albo wolne miejsce na siatce
   [/^Siłownia — nogi/, { d: 'śr. 18.11 · 18:30–20:00', src: 'bloki i treningi z tego tygodnia', sugs: ['Czy to się zmieści?', 'Od czego zacząć?', 'Przesuń na później'], rx: /później|\b20\b/,
@@ -186,7 +186,7 @@ class Component extends DCLogic {
         agOk: !m.z && !lim, again: () => ask((msgs[i - 1] || {}).t, i - 1), copy: () => { try { navigator.clipboard.writeText(m.u ? m.t : (m.ps || []).join('\n\n')).catch(() => {}); } catch (er) { /* brak schowka w podglądzie */ } }, upA: m.fb === 'up' ? 'true' : 'false', dnA: m.fb === 'dn' ? 'true' : 'false', ...Object.fromEntries(['up', 'dn'].map((f) => [f, () => this.setState({ msgs: msgs.map((y) => y === m ? Object.assign({}, m, { fb: m.fb === f ? '' : f }) : y) })])), fu: m.fu || '' })),
       typing: !!st.typing, live: st.typing > 1 ? [['Zastanawiam się, czego potrzebuję'], [modOf(c ? c.d : '')[2]]].slice(0, st.typing - 1).map(([t], i) => ({ t, ok: i < st.typing - 2, now: i === st.typing - 2 })) : [{ t: 'Czytam dane: ' + (bb ? bb.t : '') + '…', ok: false, now: true }], lim, dayOn: msgs.length > 0,
       q: st.q || '', onQ: (e) => this.setState({ q: e.target.value }), qKey: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(e.target.value); } }, send: () => ask(st.q), noSend: lim || !(st.q || '').trim(), ph: lim ? 'Kolejne pytania od wtorku 1.12' : 'Zapytaj albo poproś o zmianę',
-      qN: (lim ? 100 : 40 + turns) + ' / 100', qC: 'ak-q' + (lim ? ' full' : ''), qS: '--p:' + Math.round((lim ? 100 : 40 + turns) / 100 * 100) + '%', quota: 'Model rhytm · ' + (lim ? 100 : 40 + turns) + ' z 100 w tym miesiącu'
+      qN: (lim ? 100 : 40 + turns) + ' / 100', qC: 'ak-q' + (lim ? ' full' : ''), qS: '--p:' + Math.round((lim ? 100 : 40 + turns) / 100 * 100) + '%', quota: 'Model Humaday · ' + (lim ? 100 : 40 + turns) + ' z 100 w tym miesiącu'
     };
   }
 }

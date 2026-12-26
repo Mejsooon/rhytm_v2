@@ -252,7 +252,7 @@ export function projectError(i: ProjectInput, p: Project | null, today: IsoDate)
   if (i.repo !== "" && i.repo !== p?.repo) {
     if (i.repo.length > 500) return "Repozytorium może mieć maksymalnie 500 znaków.";
     if (p) {
-      if (/\s/.test(i.repo)) return "Bez spacji, np. rhytm-v3.";
+      if (/\s/.test(i.repo)) return "Bez spacji, np. blog-gotowanie.";
     } else if (!repoOk(i.repo)) {
       return BAD_REPO;
     }

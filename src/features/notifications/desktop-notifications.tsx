@@ -5,6 +5,7 @@
 // every person.
 import { useEffect } from "react";
 
+import { currentTitle } from "@/lib/brand";
 import { desktopBridge, type DesktopBridge } from "@/lib/desktop";
 import { createClient } from "@/lib/supabase/client";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -81,7 +82,7 @@ async function showNew(notify: NonNullable<DesktopBridge["notify"]>) {
     const createdAt = new Date(entry.created_at);
     // An older one stays only under the bell, also when the computer wakes up after the quiet hours
     const late = keepsQuiet(kind) && isQuiet(createdAt) && now.getTime() - createdAt.getTime() >= freshFor(kind);
-    if (!waiting.includes(entry) && !late) await notify({ title, body, url });
+    if (!waiting.includes(entry) && !late) await notify({ title: currentTitle(title), body, url });
   }
 }
 

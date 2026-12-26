@@ -4,12 +4,11 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { G, Path } from "react-native-svg";
 
-import { SUN, WORDMARK } from "@/components/brand/logo-paths";
-
 import { Txt } from "~/components/text";
 import { bottomEdge, colors, topEdge } from "~/theme";
 
 import { Figure, Sunrise } from "./landscape";
+import { SUN, WORDMARK } from "./logo-paths";
 import { BigButton, LegalLink, Switcher } from "./parts";
 import { SocialButtons } from "./social";
 

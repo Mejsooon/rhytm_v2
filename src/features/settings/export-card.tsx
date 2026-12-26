@@ -6,6 +6,7 @@ import * as React from "react";
 import { Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { BTN_S, Row, RowError, Section } from "./section";
 
@@ -66,7 +67,7 @@ export function ExportCard({ userId }: { userId: string }) {
       const header = response.headers.get("Content-Disposition") ?? "";
       const name =
         /filename="([^"]+)"/.exec(header)?.[1] ??
-        `rhytm-export-${new Date().toISOString().slice(0, 10)}.json`;
+        `${APP_NAME.toLowerCase()}-export-${new Date().toISOString().slice(0, 10)}.json`;
 
       // Size: "340 KB" or "2,4 MB" (Polish decimal comma)
       const size =

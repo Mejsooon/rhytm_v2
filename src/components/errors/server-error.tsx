@@ -9,6 +9,7 @@ import { Button } from "@/components/controls";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { FeedbackDialog } from "@/features/help/feedback-dialog";
 import { NotificationBell } from "@/features/notifications/inbox";
+import { APP_NAME } from "@/lib/brand";
 
 export function ServerError({ error, retry }: { error: unknown; retry: () => void }) {
   const [reporting, setReporting] = React.useState(false);
@@ -46,7 +47,7 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
       <header className="box-content flex min-h-9 items-center justify-between gap-3 border-b border-border px-6 py-2.5">
         <nav aria-label="Okruszki" className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <HeaderSidebarToggle />
-          <span>rhytm</span>
+          <span>{APP_NAME}</span>
           <span aria-hidden="true">/</span>
           <b aria-current="page" className="font-medium text-foreground">
             Błąd

@@ -31,6 +31,8 @@ describe("masterPasswordStrength", () => {
     "Aaaaaaaaaaaaaaaaaa1!",
     "Abcdefgh12345678!",
     "Mikołaj2026!!",
+    "Humaday123456!",
+    "Rhytm12345678!",
     "xK9!xK9!xK9!xK9!",
   ])("a common word or pattern is weak however long: %s", (password) => {
     expect(masterPasswordStrength(password)).toBe(1);

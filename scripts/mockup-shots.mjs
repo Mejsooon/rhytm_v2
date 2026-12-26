@@ -26,8 +26,8 @@ const server = createServer((req, res) => {
     res.writeHead(404).end()
     return
   }
-  // Obrazki z kanwy (`_blob/<id>`) nie mają rozszerzenia: logo to SVG, krajobrazy na Dziś to PNG
-  const type = path.includes('_blob') ? (readFileSync(file)[0] === 0x89 ? 'image/png' : 'image/svg+xml') : TYPES[extname(file)]
+  // Obrazki z kanwy (`_blob/<id>`) nie mają rozszerzenia: rysunki to SVG, a scena przy logowaniu to skrypt
+  const type = path.includes('_blob') ? (readFileSync(file)[0] === 0x3c ? 'image/svg+xml' : 'text/javascript') : TYPES[extname(file)]
   res.writeHead(200, { 'content-type': type ?? 'application/octet-stream' })
   res.end(readFileSync(file))
 })

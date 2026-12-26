@@ -1,4 +1,4 @@
-# Instrukcja uruchomienia rhytm (krok po kroku)
+# Instrukcja uruchomienia Humaday (krok po kroku)
 
 Ta instrukcja jest dla Ciebie, Mejson. Każdy krok mówi, gdzie kliknąć, co skopiować i gdzie to wkleić.
 Zamień `<projekt>` na nazwę projektu w Vercel (np. `rhytm`), czyli adres `https://<projekt>.vercel.app`.
@@ -60,11 +60,11 @@ Logowanie przez Google nie działa lokalnie, dopóki nie zrobisz kroku 3 (to nor
 
      | Szablon w Supabase | Subject | Plik |
      | --- | --- | --- |
-     | Confirm sign up | `Potwierdź swój adres e-mail w Rhytm` | `confirmation.html` |
-     | Reset password | `Ustaw nowe hasło w Rhytm` | `recovery.html` |
-     | Change email address | `Potwierdź zmianę adresu e-mail w Rhytm` | `email_change.html` |
-     | Password changed (włącz) | `Hasło do Rhytm zostało zmienione` | `password_changed_notification.html` |
-     | Email address changed (włącz) | `Adres konta w Rhytm został zmieniony` | `email_changed_notification.html` |
+     | Confirm sign up | `Potwierdź swój adres e-mail w Humaday` | `confirmation.html` |
+     | Reset password | `Ustaw nowe hasło w Humaday` | `recovery.html` |
+     | Change email address | `Potwierdź zmianę adresu e-mail w Humaday` | `email_change.html` |
+     | Password changed (włącz) | `Hasło do Humaday zostało zmienione` | `password_changed_notification.html` |
+     | Email address changed (włącz) | `Adres konta w Humaday został zmieniony` | `email_changed_notification.html` |
 
    - Nagłówek maili to obrazek `public/landscape/mail.png` z adresu aplikacji, więc szablony wklej dopiero po wdrożeniu kodu.
    - Linki w szablonach używają `{{ .SiteURL }}`, czyli adresu z punktu 5. Dlatego Site URL musi być ustawiony wcześniej.
@@ -77,7 +77,7 @@ Logowanie przez Google nie działa lokalnie, dopóki nie zrobisz kroku 3 (to nor
 1. Wejdź na https://console.cloud.google.com i zaloguj się kontem Google.
 2. U góry kliknij listę projektów → **New project** → nazwa `rhytm` → **Create**. Upewnij się, że ten projekt jest wybrany.
 3. Lewe menu (trzy kreski) → **APIs & Services** → **OAuth consent screen** (czasem **Google Auth Platform**) → **Get started**:
-   - _App name_: `rhytm`, _User support email_: Twój e-mail,
+   - _App name_: `Humaday`, _User support email_: Twój e-mail,
    - _Audience_: **External**,
    - _Contact information_: Twój e-mail → zgódź się na zasady → **Create**.
 4. **APIs & Services** → **Credentials** → **Create credentials** → **OAuth client ID**:
@@ -113,7 +113,7 @@ Wbudowana poczta Supabase ma bardzo niski limit wysyłki, dlatego podłączamy R
 3. Na start nie masz własnej domeny, więc wysyłamy z adresu `onboarding@resend.dev`. **Ograniczenie: z tego adresu Resend wysyła tylko na adres e-mail, na który zarejestrowałeś konto Resend.** Maile do innych osób (np. Patrycji albo testowych kont) nie dojdą, dopóki nie zweryfikujesz własnej domeny w Resend → **Domains** → **Add Domain** (trzeba dodać rekordy DNS u rejestratora domeny). Do testów na sobie to wystarcza.
 4. W Supabase: **Authentication** → **Emails** → zakładka **SMTP Settings** → włącz **Enable custom SMTP** i wpisz:
    - _Sender email_: `onboarding@resend.dev`
-   - _Sender name_: `rhytm`
+   - _Sender name_: `Humaday`
    - _Host_: `smtp.resend.com`
    - _Port number_: `465`
    - _Username_: `resend`
@@ -230,12 +230,12 @@ Plik `.env.local` jest ignorowany przez git i nie trafia do repozytorium. Nie zm
 
 Otwórz `https://<projekt>.vercel.app` w oknie incognito.
 
-- [ ] Strona główna przenosi Cię na **/logowanie** (ekran „Zaloguj się do rhytm”).
+- [ ] Strona główna przenosi Cię na **/logowanie** (ekran „Zaloguj się do Humaday”).
 - [ ] **Rejestracja**: /rejestracja → imię, e-mail (ten, na który masz konto Resend, patrz krok 5), hasło min. 10 znaków z literami i cyframi, zgoda na regulamin → „Utwórz konto” → ekran **„Sprawdź skrzynkę”**.
-- [ ] W skrzynce jest mail „Potwierdź swój adres e-mail w Rhytm”. Przycisk w mailu prowadzi na **„E-mail potwierdzony”**, a „Dalej” na tymczasowy ekran onboardingu, potem na **/dzis** z sidebarem (komputer) albo dolnym paskiem (telefon).
+- [ ] W skrzynce jest mail „Potwierdź swój adres e-mail w Humaday”. Przycisk w mailu prowadzi na **„E-mail potwierdzony”**, a „Dalej” na tymczasowy ekran onboardingu, potem na **/dzis** z sidebarem (komputer) albo dolnym paskiem (telefon).
 - [ ] **Wylogowanie**: u dołu sidebara kliknij swoje imię → „Wyloguj się” → wracasz na /logowanie.
 - [ ] **Google**: na /logowanie „Zaloguj się przez Google” → wybór konta (musi być na liście Test users, krok 3.7) → lądujesz w aplikacji.
-- [ ] **Reset hasła**: /logowanie → „Nie pamiętasz hasła?” → e-mail → „Sprawdź skrzynkę” → mail „Ustaw nowe hasło w Rhytm” → link → „Ustaw nowe hasło” → „Zapisz i zaloguj się” → /dzis.
+- [ ] **Reset hasła**: /logowanie → „Nie pamiętasz hasła?” → e-mail → „Sprawdź skrzynkę” → mail „Ustaw nowe hasło w Humaday” → link → „Ustaw nowe hasło” → „Zapisz i zaloguj się” → /dzis.
 - [ ] Ten sam link z maila kliknięty drugi raz pokazuje **„Link wygasł”** i przycisk „Wyślij nowy link”.
 - [ ] Zły adres, np. `/xyz`, pokazuje **„Tej strony nie ma”**.
 - [ ] **/regulamin** i **/prywatnosc** otwierają się bez logowania (na razie z napisem „[TREŚĆ DO UZUPEŁNIENIA]”).

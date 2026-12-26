@@ -15,7 +15,7 @@ const MOST = 100;
 export function lockScreenText({ kind, title, body }: Pick<PhonePush, "kind" | "title" | "body">): { title: string; body: string } {
   const parts = body.split(" · ");
   switch (kind) {
-    // The habit's name instead of "rhytm"
+    // The habit's name instead of the name of the app
     case "habit":
       return { title: body, body: "Przypomnienie nawyku" };
     case "ask":

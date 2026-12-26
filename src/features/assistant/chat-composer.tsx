@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { planLabel } from "@/features/plan/limits";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { fromDay, onDay } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
@@ -59,7 +60,7 @@ function Usage({ chat, plan }: { chat: AssistantChat; plan: Access["plan"] }) {
         <span>{`${question} / ${max}`}</span>
       </TooltipTrigger>
       <TooltipContent align="end" sideOffset={8} className={cn(PANEL, "flex w-[260px] flex-col gap-2 p-3 text-[12.5px] leading-[18px] text-wrap text-[#3f3f46] [&_svg]:hidden!")}>
-        <b className="font-medium text-foreground">{`Model rhytm · plan ${planLabel[plan]}`}</b>
+        <b className="font-medium text-foreground">{`Model ${APP_NAME} · plan ${planLabel[plan]}`}</b>
         <span className="flex flex-col gap-1.5">
           {`${question} z ${max} pytań`}
           <Bar used={question} max={max} />

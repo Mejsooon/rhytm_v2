@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { AskSwitch } from "@/features/assistant/ask/ask-switch";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { showLimit } from "@/features/plan/limits";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { saveTemplate } from "./actions";
 import { ExerciseDialog } from "./exercise-dialog";
@@ -229,7 +230,7 @@ export function TemplateEditor({
         <nav aria-label="Okruszki" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
           <HeaderSidebarToggle />
           <Link href="/dzis" className="rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">
-            rhytm
+            {APP_NAME}
           </Link>
           <span aria-hidden="true">/</span>
           <Link href="/sport" className="rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">

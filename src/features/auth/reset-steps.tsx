@@ -8,6 +8,7 @@ import { Alert, BACK, BackLabel, Field, Head, ResetProgress, Submit } from "@/co
 import { FreshOnReturn } from "@/components/auth/fresh-on-return";
 import { resetScene } from "@/components/auth/scenes";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
+import { APP_NAME } from "@/lib/brand";
 
 import { requestPasswordReset, resendLink, type AuthFormState } from "./actions";
 import { ResendForm } from "./resend-form";
@@ -41,10 +42,10 @@ function Steps() {
         {/* A preview of the message to look for in the inbox; the link itself is only in the e-mail */}
         <div className="flex flex-col gap-2 rounded-lg border border-black/[.07] bg-[#fafaf9] px-4 py-3.5 text-[13px] leading-[18px]">
           <div className="kk-12 flex items-center justify-between">
-            <b>rhytm</b>
+            <b>{APP_NAME}</b>
             <span>teraz</span>
           </div>
-          <b className="font-semibold">Ustaw nowe hasło w Rhytm</b>
+          <b className="font-semibold">Ustaw nowe hasło w {APP_NAME}</b>
           <span className="text-[#52525b]">Ktoś (pewnie Ty) poprosił o reset hasła. Link wygasa po godzinie.</span>
         </div>
         <span className="kk-12 text-center">Nie widzisz wiadomości? Zajrzyj do spamu.</span>

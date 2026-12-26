@@ -100,7 +100,7 @@ describe("GET /api/eksport", () => {
       "application/json; charset=utf-8",
     );
     expect(res.headers.get("Content-Disposition")).toBe(
-      'attachment; filename="rhytm-export-2026-11-25.json"',
+      'attachment; filename="humaday-export-2026-11-25.json"',
     );
     expect(res.headers.get("Cache-Control")).toBe("no-store");
 

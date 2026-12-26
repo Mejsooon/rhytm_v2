@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Polityka prywatności — rhytm" };
+import { APP_NAME } from "@/lib/brand";
+
+export const metadata: Metadata = { title: `Polityka prywatności — ${APP_NAME}` };
 
 // Placeholder: the legal text comes before the public launch
 export default function Page() {

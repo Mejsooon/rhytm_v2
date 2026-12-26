@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { AskSwitch } from "@/features/assistant/ask/ask-switch";
 import { NotificationBell } from "@/features/notifications/inbox";
+import { APP_NAME } from "@/lib/brand";
 import { HeaderSidebarToggle } from "./header-tools";
 
 export function ModuleHeader({
@@ -33,7 +34,7 @@ export function ModuleHeader({
             href="/dzis"
             className="rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus"
           >
-            rhytm
+            {APP_NAME}
           </Link>
           <span aria-hidden="true">/</span>
           {webParent && (

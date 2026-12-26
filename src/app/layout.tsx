@@ -3,23 +3,24 @@ import { GeistMono } from "geist/font/mono";
 import { DM_Sans } from "next/font/google";
 import "@fontsource-variable/inter";
 import { Toaster } from "@/components/ui/sonner";
+import { APP_NAME } from "@/lib/brand";
 import "./globals.css";
 
 // DM Sans for titles; the opsz axis tightens large text as in the mockups
 const dmSans = DM_Sans({ subsets: ["latin", "latin-ext"], axes: ["opsz"], variable: "--font-dm-sans" });
 
 export const metadata: Metadata = {
-  title: "rhytm",
+  title: APP_NAME,
   description: "Organizer życia",
-  // Tab icon (the sun of 16 squares, readable on a light and a dark bar) and the iOS home screen icon. After changing an
+  // Tab icon (the round mark, readable on a light and a dark bar) and the iOS home screen icon. After changing an
   // image raise ?v=, because the browser remembers the icon by its address.
   icons: {
-    icon: { url: "/icons/tab.png?v=5", type: "image/png", sizes: "192x192" },
-    apple: "/icons/apple-touch-icon.png?v=4",
+    icon: { url: "/icons/tab.png?v=6", type: "image/png", sizes: "192x192" },
+    apple: "/icons/apple-touch-icon.png?v=5",
   },
   appleWebApp: {
     capable: true,
-    title: "rhytm",
+    title: APP_NAME,
     statusBarStyle: "default",
   },
 };

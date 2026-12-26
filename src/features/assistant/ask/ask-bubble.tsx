@@ -8,6 +8,7 @@ import { ArrowUp, ExternalLink, Mic, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { Plan } from "@/features/plan/limits";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { ChatMessages } from "../chat-messages";
 import { fromDay } from "../chat-texts";
@@ -268,7 +269,7 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
               />
               <div className="flex items-center gap-1.5 pt-1 pr-1.5 pb-1.5 pl-2.5">
                 <span className="flex-1" />
-                <span title={`Model rhytm · ${usage.question} z ${max} w tym miesiącu`} className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                <span title={`Model ${APP_NAME} · ${usage.question} z ${max} w tym miesiącu`} className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                   <i
                     aria-hidden="true"
                     className="size-[13px] rounded-full"

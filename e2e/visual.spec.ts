@@ -63,7 +63,7 @@ const PUBLIC_SCREENS = [
   {
     screen: "logowanie",
     pathname: "/logowanie",
-    text: /Zaloguj się do rhytm|Witaj z powrotem/,
+    text: /Zaloguj się do Humaday|Witaj z powrotem/,
     mockup: "CLogin / CMLogin",
   },
   {

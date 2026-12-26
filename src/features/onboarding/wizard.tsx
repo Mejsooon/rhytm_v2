@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 
-import { RhytmLogo } from "@/components/brand/rhytm-logo";
+import { Logo } from "@/components/brand/logo";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { Button } from "@/components/ui/button";
@@ -253,7 +253,7 @@ export function OnboardingWizard({
     <div className="grid h-dvh min-h-[600px] w-full flex-none grid-cols-[660px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden bg-white text-sm leading-5 text-[#18181b] max-[1100px]:grid-cols-1">
       <main id="tresc" className="flex min-h-0 flex-col gap-5 border-r border-black/[.07] px-11 py-6">
         <div className="flex h-8 flex-none items-center justify-between">
-          <RhytmLogo size={26} withWordmark />
+          <Logo size={26} withWordmark />
           <SignOutForm>
             <Button type="submit" variant="ghost" size="sm" className="h-8 px-3 text-[13px]">
               Wyloguj

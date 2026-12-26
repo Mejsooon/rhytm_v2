@@ -13,6 +13,7 @@ import { isHealthHref } from "@/features/health/consent";
 import { useHealthConsent } from "@/features/health/health-gate";
 import { hrefAllowed, MODULE_KEYS, type AccountModule } from "@/features/modules/model";
 import { quickHref, type QuickAction } from "@/features/today/quick-request";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { searchAll, type SearchGroup } from "./actions";
 import { loadSearchContext, type ContextGroup } from "./context-actions";
@@ -246,7 +247,7 @@ function SearchPanel({ modules, initialScope, close }: { modules: AccountModule[
           aria-expanded="true"
           aria-controls={listId}
           aria-activedescendant={items.length > 0 ? `${listId}-${activeIndex}` : undefined}
-          aria-label="Szukaj w Rhytm"
+          aria-label={`Szukaj w ${APP_NAME}`}
           value={query}
           maxLength={80}
           onChange={(e) => {

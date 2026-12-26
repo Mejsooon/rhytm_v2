@@ -116,7 +116,7 @@ describe("AppSidebar", () => {
     expect(within(nav).queryByRole("button", { name: /Powiadomienia/ })).toBeNull();
     expect(within(nav).queryByRole("button", { name: /pasek boczny/ })).toBeNull();
     inOrder(
-      within(nav).getByRole("img", { name: "rhytm" }),
+      within(nav).getByRole("img", { name: "Humaday" }),
       within(nav).getByRole("button", { name: /Szukaj/ }),
       within(nav).getByRole("link", { name: "Dziś" }),
       within(nav).getByRole("link", { name: "Kalendarz" }),
@@ -464,11 +464,11 @@ describe("AppSidebar", () => {
   it("no plan card: the plan is only in the account row", () => {
     const { rerender } = render(<AppSidebar user={account} plan="free" />);
     expect(screen.queryByText("Przejdź na Pro")).toBeNull();
-    expect(screen.queryByText("Rhytm Pro")).toBeNull();
+    expect(screen.queryByText("Humaday Pro")).toBeNull();
     expect(within(screen.getByRole("button", { name: /Mejson/ })).getByText("Plan Free")).toBeInTheDocument();
 
     rerender(<AppSidebar user={account} plan="pro" />);
-    expect(screen.queryByText("Rhytm Pro")).toBeNull();
+    expect(screen.queryByText("Humaday Pro")).toBeNull();
     expect(within(screen.getByRole("button", { name: /Mejson/ })).getByText("Plan Pro")).toBeInTheDocument();
     expect(screen.queryByText("Plan Free")).toBeNull();
 
@@ -744,12 +744,12 @@ describe("AppSidebar", () => {
     expect(separators).toHaveLength(2);
     for (const k of separators) expect(k).toHaveClass("data-[orientation=horizontal]:w-6");
     expect(separators[0]).not.toHaveClass("data-[orientation=horizontal]:w-full");
-    expect(within(rail).getByRole("img", { name: "rhytm" })).toBeInTheDocument();
-    expect(within(rail).getByRole("img", { name: "rhytm" })).toBeInTheDocument();
+    expect(within(rail).getByRole("img", { name: "Humaday" })).toBeInTheDocument();
+    expect(within(rail).getByRole("img", { name: "Humaday" })).toBeInTheDocument();
     expect(within(rail).queryByRole("button", { name: /Powiadomienia/ })).toBeNull();
     expect(within(rail).queryByRole("button", { name: /pasek boczny/ })).toBeNull();
     inOrder(
-      within(rail).getByRole("img", { name: "rhytm" }),
+      within(rail).getByRole("img", { name: "Humaday" }),
       within(rail).getByRole("button", { name: "Szukaj" }),
     );
     for (const [name, href] of [

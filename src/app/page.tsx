@@ -1,6 +1,6 @@
-import { RhytmLogo } from "@/components/brand/rhytm-logo";
+import { Logo } from "@/components/brand/logo";
 
 // Temporary placeholder, to be replaced by redirects
 export default function Home() {
-  return <RhytmLogo withWordmark />;
+  return <Logo withWordmark />;
 }

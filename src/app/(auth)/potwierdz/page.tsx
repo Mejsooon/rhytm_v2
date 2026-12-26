@@ -5,9 +5,10 @@ import { Suspense } from "react";
 import { ConfirmLinkForm } from "@/features/auth/confirm-link-form";
 import { LinkExpired } from "@/features/auth/link-expired";
 import { findLinkType } from "@/lib/auth/link-types";
+import { APP_NAME } from "@/lib/brand";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Potwierdzenie — rhytm" };
+export const metadata: Metadata = { title: `Potwierdzenie — ${APP_NAME}` };
 
 async function Screen({ searchParams }: { searchParams: PageProps<"/potwierdz">["searchParams"] }) {
   const { token_hash: tokenHash, type: rawType } = await searchParams;

@@ -6,8 +6,9 @@ import { Suspense } from "react";
 import { Alert } from "@/components/auth/parts";
 import { LoginForm } from "@/features/auth/login-form";
 import { ATTEMPTS_COOKIE, lockSeconds, readAttempts } from "@/lib/auth/login-attempts";
+import { APP_NAME } from "@/lib/brand";
 
-export const metadata: Metadata = { title: "Logowanie — rhytm" };
+export const metadata: Metadata = { title: `Logowanie — ${APP_NAME}` };
 
 // The fallback is null, not a second form: otherwise the HTML has two copies of the form (duplicate fields and buttons)
 async function LoginContent({ searchParams }: { searchParams: PageProps<"/logowanie">["searchParams"] }) {

@@ -206,7 +206,7 @@ describe("sendTestPush", () => {
       keys: { p256dh: "k1", auth: "a1" },
     });
     expect(JSON.parse(payload)).toEqual({
-      title: "rhytm",
+      title: "Humaday",
       body: "Powiadomienia działają ✓",
       tag: "test",
       url: "/ustawienia/powiadomienia",

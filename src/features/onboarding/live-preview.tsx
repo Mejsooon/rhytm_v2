@@ -1,10 +1,11 @@
 // A live preview of the app: the Today screen of a new account, made smaller. The preview window is decoration, so it is aria-hidden; screen readers read the caption.
 import { Activity, Calendar, House, ListChecks, Lock } from "lucide-react";
 
-import { RhytmLogo } from "@/components/brand/rhytm-logo";
+import { Logo } from "@/components/brand/logo";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { NAV_MODULES } from "@/components/shell/nav-items";
 import { isoWeekNumber } from "@/features/calendar/view-range";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { CATEGORY_COLORS, hhmm, modulesForGoals, whenOptions, type OnboardingDraft, type Step } from "./model";
 
@@ -21,7 +22,7 @@ export function LivePreview({ draft, step, today, nowMin, late }: { draft: Onboa
   const { blocks } = draft;
   const when = whenOptions(blocks).find((w) => w.key === draft.when);
   const habit = step === 3 ? draft.habit.trim() : "";
-  const caption = step === 1 ? "tak będzie wyglądać Twój Rhytm" : step === 2 ? (late ? "Twoje jutro" : "Twój plan dnia") : "nawyk obok planu dnia";
+  const caption = step === 1 ? `tak będzie wyglądać Twój ${APP_NAME}` : step === 2 ? (late ? "Twoje jutro" : "Twój plan dnia") : "nawyk obok planu dnia";
   const planned = blocks.reduce((sum, b) => sum + b.end - b.start, 0);
   const next = late ? blocks[0] : blocks.find((b) => b.start >= nowMin);
   const stats = [
@@ -49,7 +50,7 @@ export function LivePreview({ draft, step, today, nowMin, late }: { draft: Onboa
       >
         <div className="flex min-w-0 flex-col gap-px border-r border-black/[.07] bg-white px-2 py-2.5 text-[12.5px]">
           <div className="flex h-9 items-center px-1.5 pb-1.5">
-            <RhytmLogo size={22} withWordmark />
+            <Logo size={22} withWordmark />
           </div>
           <span className={cn(NAV_ITEM, "bg-black/5 text-[#18181b] before:absolute before:inset-y-1.5 before:-left-2 before:w-[3px] before:rounded-r-[2px] before:bg-[#3f7350] [&>svg]:text-[#2f5239]")}>
             <House size={14} />
