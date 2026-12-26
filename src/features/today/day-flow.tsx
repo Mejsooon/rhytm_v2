@@ -133,6 +133,7 @@ export function DayFlow({
   onExtend,
   onSkip,
   onMove,
+  onPickSlot,
   onLater,
   num = "02",
   banner = null,
@@ -166,6 +167,7 @@ export function DayFlow({
   onExtend: (b: TodayBlock) => void;
   onSkip: (b: TodayBlock) => void;
   onMove: (b: TodayBlock, p: Proposal) => void;
+  onPickSlot: (b: TodayBlock) => void;
   onLater: (key: string) => void;
   // A new account shifts the section numbers by 1
   num?: string;
@@ -569,6 +571,7 @@ export function DayFlow({
                     best={best}
                     always={r.state === "missed"}
                     onMove={(p) => onMove(b, p)}
+                    onPickSlot={() => onPickSlot(b)}
                   />
                 )}
                 {needsConfirm && b && (
@@ -786,6 +789,7 @@ function MovePopover({
   best,
   always,
   onMove,
+  onPickSlot,
 }: {
   block: TodayBlock;
   busy: Busy[];
@@ -795,6 +799,7 @@ function MovePopover({
   best: BestSpan | null;
   always: boolean;
   onMove: (p: Proposal) => void;
+  onPickSlot: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const proposals = open
@@ -842,9 +847,16 @@ function MovePopover({
             <small className={cn("text-xs text-muted-foreground", i === 0 && "text-[#2f5239]")}>{p.why}</small>
           </button>
         ))}
-        <Link href="/kalendarz" className="px-1 pt-1.5 pb-0.5 text-[12.5px] text-[#52525b] no-underline hover:text-[#18181b]">
-          Wybierz w kalendarzu →
-        </Link>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            onPickSlot();
+          }}
+          className="cursor-pointer self-start rounded-md px-1 pt-1.5 pb-0.5 text-[12.5px] text-[#52525b] outline-none hover:text-[#18181b] focus-visible:shadow-focus"
+        >
+          Wybierz inny termin →
+        </button>
       </PopoverContent>
     </Popover>
   );

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Wybierz termin — przenoszenie i duplikowanie</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fafafa}
+.ps{--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mono:"Geist Mono",ui-monospace,monospace;position:fixed;inset:0;z-index:70;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:20px;color:#18181b;-webkit-font-smoothing:antialiased}
+.ps *{box-sizing:border-box}
+.ps button{font:inherit;color:inherit}
+.ps button:focus-visible,.ps input:focus-visible{outline:2px solid #3f7350;outline-offset:2px}
+.ps-x{position:absolute;inset:0;background:rgba(0,0,0,.5)}
+.ps-d{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(980px,calc(100vw - 48px));height:min(760px,calc(100vh - 48px));display:flex;flex-direction:column;border:1px solid var(--bd);border-radius:10px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);overflow:hidden}
+.ps-h{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 20px 14px 24px}
+.ps-h h2{margin:0;font-size:18px;line-height:24px;font-weight:500;letter-spacing:-.01em}
+.ps-h p{margin:3px 0 0;color:#6b6b73}
+.ps-n{display:flex;align-items:center;gap:8px;flex:none}
+.ps-n b{min-width:128px;font-weight:500;text-align:right;margin-right:4px}
+.ps-nav{display:inline-flex;border:1px solid var(--inp);border-radius:6px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.ps-nav button{display:grid;place-items:center;height:32px;min-width:34px;padding:0 10px;border:0;border-left:1px solid var(--inp);background:#fff;font-size:13.5px;font-weight:500;cursor:pointer}
+.ps-nav button:first-child{border-left:0}
+.ps-nav button:hover{background:#f6f6f6}
+.ps-nav button:disabled{color:#a1a1aa;cursor:not-allowed;background:#fff}
+.ps-c{display:grid;place-items:center;width:32px;height:32px;margin-left:4px;border:0;border-radius:6px;background:transparent;cursor:pointer}
+.ps-c:hover{background:rgba(0,0,0,.04)}
+.ps-s{flex:1;min-height:0;overflow-y:scroll;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)}
+.ps-g{display:grid;grid-template-columns:56px repeat(7,minmax(0,1fr))}
+.ps-g.t{position:sticky;top:0;z-index:6;background:#fff}
+.ps-dh{display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border-bottom:1px solid var(--bd);border-left:1px solid var(--bd);font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6b6b73}
+.ps-dh b{display:grid;place-items:center;min-width:28px;height:28px;padding:0 5px;border-radius:6px;font-size:14px;font-weight:600;letter-spacing:0;color:#18181b}
+.ps-dh.td b{background:#18181b;color:#fff}
+.ps-dh.off b{color:#6b6b73;font-weight:500}
+.ps-hr{height:44px;padding-right:8px;text-align:right;font-family:var(--mono);font-size:12px;line-height:14px;color:#6b6b73;transform:translateY(-7px)}
+.ps-hr:first-child{visibility:hidden}
+.ps-co{position:relative;border-left:1px solid #f0f0f2;background-image:repeating-linear-gradient(to bottom,#ececef 0 1px,transparent 1px 44px);cursor:pointer}
+.ps-co.off{cursor:not-allowed}
+.ps-pa{position:absolute;left:0;right:0;top:0;background:repeating-linear-gradient(135deg,rgba(0,0,0,.03) 0 6px,transparent 6px 12px);pointer-events:none}
+.ps-b{position:absolute;left:4px;right:4px;padding:4px 7px;border:1px solid;border-radius:6px;overflow:hidden;pointer-events:none;opacity:.75}
+.ps-b b{display:block;font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps-b small,.ps-p small{display:block;font-family:var(--mono);font-size:11px;line-height:15px;white-space:nowrap}
+.ps-b.sh{padding:1px 7px}
+.ps-o{position:absolute;left:4px;right:4px;padding:4px 7px;border:1px dashed #a1a1aa;border-radius:6px;background:rgba(255,255,255,.8);color:#52525b;font-size:12px;line-height:16px;pointer-events:none;overflow:hidden}
+.ps-hv{position:absolute;left:4px;right:4px;border:1px dashed rgba(0,0,0,.35);border-radius:6px;background:rgba(0,0,0,.03);pointer-events:none;padding:3px 7px;font-family:var(--mono);font-size:11px;line-height:15px;color:#52525b}
+.ps-p{position:absolute;left:3px;right:3px;z-index:4;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:5px 8px;border:0;border-radius:6px;background:#18181b;color:#fff!important;text-align:left;box-shadow:0 0 0 2px #fff,0 6px 16px rgba(16,24,40,.28);cursor:grab;touch-action:none;overflow:hidden}
+.ps-p:active{cursor:grabbing}
+.ps-p b{display:block;font-size:12px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps-now{position:absolute;left:0;right:0;z-index:3;border-top:2px solid #d0682a;pointer-events:none}
+.ps-w{flex:1;min-width:0;padding-left:14px;color:#8a4b08;font-size:13px;line-height:18px}
+.ps-f{display:flex;align-items:center;gap:10px;padding:14px 20px 14px 24px}
+.ps-f label{display:flex;align-items:center;gap:8px;color:#52525b}
+.ps-f input{width:76px;height:36px;padding:0 10px;border:1px solid var(--inp);border-radius:6px;font-family:var(--mono);font-size:14px;color:#18181b;background:#fff}
+.ps-f .dy{font-weight:500;min-width:92px}
+.ps-f .to{color:#52525b;font-family:var(--mono);font-size:13px}
+.ps-bt{height:36px;padding:0 16px;border:1px solid var(--inp);border-radius:6px;background:#fff;font-weight:500;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.05);white-space:nowrap}
+.ps-bt:hover{background:#f6f6f6}
+.ps-bt.p{border-color:#18181b;background:#18181b;color:#fff!important}
+.ps-bt.p:hover{background:#27272a}
+.ps-bt:disabled{opacity:.45;cursor:not-allowed}
+</style>
+</helmet>
+<div class="ps">
+  <div class="ps-x" aria-hidden="true" onClick="{{close}}"></div>
+  <div class="ps-d" role="dialog" aria-modal="true" aria-labelledby="ps-t" onKeyDown="{{key}}">
+    <div class="ps-h">
+      <div><h2 id="ps-t">{{title}}</h2><p>{{sub}}</p></div>
+      <div class="ps-n"><b>{{range}}</b>
+        <div class="ps-nav"><button type="button" aria-label="Poprzedni tydzień" disabled="{{noPrev}}" onClick="{{prev}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" onClick="{{now}}">Dziś</button><button type="button" aria-label="Następny tydzień" onClick="{{next}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+        <button type="button" class="ps-c" aria-label="Zamknij" onClick="{{close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      </div>
+    </div>
+    <div class="ps-s" data-ps-scroll>
+      <div class="ps-g t"><div class="ps-dh" style="border-left: 0"></div><sc-for list="{{cols}}" as="c" hint-placeholder-count="7"><div class="{{c.hc}}"><span>{{c.w}}</span><b>{{c.n}}</b></div></sc-for></div>
+      <div class="ps-g">
+        <div><sc-for list="{{hours}}" as="h" hint-placeholder-count="24"><div class="ps-hr">{{h}}</div></sc-for></div>
+        <sc-for list="{{cols}}" as="c" hint-placeholder-count="7">
+          <div class="{{c.c}}" data-ps-day="{{c.i}}" onClick="{{c.pick}}" onMouseMove="{{c.move}}" onMouseLeave="{{c.leave}}">
+            <div class="ps-pa" style="{{c.pastS}}"></div>
+            <sc-if value="{{c.td}}" hint-placeholder-val="{{false}}"><div class="ps-now" style="{{c.nowS}}"></div></sc-if>
+            <sc-for list="{{c.busy}}" as="b" hint-placeholder-count="2"><div class="{{b.c}}" style="{{b.s}}"><b>{{b.t}}</b><sc-if value="{{b.hh}}" hint-placeholder-val="{{true}}"><small>{{b.h}}</small></sc-if></div></sc-for>
+            <sc-if value="{{c.orig}}" hint-placeholder-val="{{false}}"><div class="ps-o" style="{{c.origS}}">{{origT}}</div></sc-if>
+            <sc-if value="{{c.hov}}" hint-placeholder-val="{{false}}"><div class="ps-hv" style="{{c.hovS}}">{{c.hovT}}</div></sc-if>
+            <sc-if value="{{c.on}}" hint-placeholder-val="{{false}}"><button type="button" class="ps-p" style="{{c.onS}}" aria-label="{{aria}}" onPointerDown="{{grab}}"><b>{{name}}</b><small>{{span}}</small></button></sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+    <div class="ps-f">
+      <span class="dy">{{day}}</span>
+      <label>od <input inputmode="numeric" value="{{from}}" onChange="{{type}}" onInput="{{type}}"></label><span class="to">{{to}}</span>
+      <span class="ps-w" role="status">{{clashT}}</span>
+      <button type="button" class="ps-bt" onClick="{{close}}">Anuluj</button>
+      <button type="button" class="ps-bt p" disabled="{{off}}" onClick="{{ok}}">{{okT}}</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"select","options":["move","dup"],"default":"move"},"clash":{"editor":"boolean","default":false},"item":{"editor":null,"default":null},"onClose":{"editor":null,"default":null},"onPick":{"editor":null,"default":null},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  componentDidMount() { this.sc = Math.max(0, Math.min(8, this.it().s - 5)) * 44 - 6; this.keep(); }
+  componentDidUpdate() { this.keep(); }
+  // makieta potrafi podmienić element listy przy zmianie stanu, więc przewinięcie wraca na swoje miejsce
+  keep() { const el = document.querySelector('[data-ps-scroll]'); if (!el || el === this.el) return; this.el = el; el.scrollTop = this.sc; el.addEventListener('scroll', () => { this.sc = el.scrollTop; }); }
+  it() { return this.props.item || { t: 'Siłownia — nogi', d: 18, s: 18.5, e: 20, wo: true }; }
+  renderVals() {
+    const P = this.props, dup = P.mode === 'dup', it = this.it(), len = it.e - it.s, RH = 44, TODAY = 17, NOW = it.now || 16 + 1 / 3;
+    // dni liczone od 1 listopada 2026; dalej niż 30 to grudzień
+    const W = ['pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.', 'niedz.'], num = (d) => d > 30 ? d - 30 : d, mm = (d) => d > 30 ? 12 : 11, wd = (d) => W[(d - 16 + 70) % 7];
+    const f = (h) => { const m = Math.round(h * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+    const past = (d, s) => d < TODAY || (d === TODAY && s < NOW);
+    const near = past(it.d, it.s) ? (past(TODAY, it.s) ? TODAY + 1 : TODAY) : it.d;
+    const C = { st: '#eef2fd;border-color:#d3ddfa;color:#1d3b8f', pr: '#f5efff;border-color:#dcc9fa;color:#441f80', sp: '#fff1e8;border-color:#fbd5bd;color:#9a3412', dm: '#fdf6dc;border-color:#f2e2a6;color:#713f12' };
+    const B = [[16, 8, 10, 'Matematyka — ćwiczenia', 'st'], [16, 13, 15, 'Statystyka', 'st'], [16, 17, 18.5, 'Siłownia — plecy', 'sp'], [16, 19, 20.5, 'Ekonomia — projekt', 'pr'], [17, 7, 7.5, 'Poranna rutyna', 'dm'], [17, 10, 12.5, 'Blog — wpisy', 'pr'], [17, 13, 14.5, 'Wykład — Statystyka', 'st'], [17, 16, 17, 'Bieg 10 km', 'sp'], [17, 18.5, 20, 'Nauka do kolokwium', 'st'], [17, 21.5, 22, 'Czytanie', 'dm'], [18, 7, 7.5, 'Poranna rutyna', 'dm'], [18, 9, 11, 'Blog — wpisy', 'pr'], [18, 12, 13.5, 'Ekonomia — wykład', 'st'], [18, 15, 17, 'Klient — strona', 'pr'], [18, 18.5, 20, 'Siłownia — nogi', 'sp'], [19, 7, 7.75, 'Bieg regeneracyjny 4 km', 'sp'], [19, 10, 12, 'Wykład — Matematyka', 'st'], [19, 14, 16, 'Nauka hiszpańskiego', 'st'], [19, 19, 20, 'Sprzątanie', 'dm'], [20, 9, 12, 'Blog — wpisy', 'pr'], [20, 13, 15, 'Klient — strona', 'pr'], [20, 15.5, 16.25, 'Fryzjer', 'dm'], [20, 17, 18.5, 'Siłownia — klatka', 'sp'], [21, 9, 10.5, 'Długi bieg 14 km', 'sp'], [21, 12, 13, 'Zakupy', 'dm'], [21, 14, 16, 'Blog — zdjęcia', 'pr'], [22, 19, 19.5, 'Planowanie tygodnia', 'dm'], [22, 20, 21, 'Czytanie', 'dm'], [23, 8, 10, 'Matematyka — ćwiczenia', 'st'], [24, 7, 7.5, 'Poranna rutyna', 'dm'], [25, 12, 13.5, 'Ekonomia — wykład', 'st'], [26, 10, 12, 'Wykład — Matematyka', 'st']]
+      .filter((b) => dup || !(b[0] === it.d && b[1] === it.s));
+    // pierwszy dzień z wolną tą samą godziną
+    const from0 = dup ? Math.max(it.d + 1, past(TODAY, it.s) ? TODAY + 1 : TODAY) : near, free = [0, 1, 2, 3, 4, 5, 6].map((i) => from0 + i).find((d) => !B.some((b) => b[0] === d && b[1] < it.e && b[2] > it.s));
+    const S = Object.assign({ d: !dup && near === it.d ? it.d : free || from0, s: it.s }, P.clash ? { d: 18, s: 15.5 } : it.at || {}, this.state || {});
+    const wk = S.wk === undefined ? Math.floor((S.d - 16) / 7) : S.wk, mon = 16 + wk * 7, set = (o) => this.setState(o);
+    const box = (s, e) => 'top:' + (s * RH + 1) + 'px;height:' + ((Math.min(24, e) - s) * RH - 2) + 'px';
+    const hit = B.find((b) => b[0] === S.d && b[1] < S.s + len && b[2] > S.s);
+    const fit = (h) => Math.max(0, Math.min(it.wo ? 23.75 : 24 - len, h));
+    const at = (e) => { const r = e.currentTarget.getBoundingClientRect(); return fit(Math.floor((e.clientY - r.top) / RH * 2) / 2); };
+    const same = !dup && S.d === it.d && S.s === it.s, bad = past(S.d, S.s) || S.err;
+    const day = wd(S.d) + ' ' + num(S.d) + '.' + mm(S.d);
+    const grab = (e) => {
+      e.preventDefault(); const y0 = e.clientY, s0 = S.s, r = e.currentTarget.getBoundingClientRect(), off = (y0 - r.top) / RH; let mv = false;
+      const go = (v) => { const c = [...document.querySelectorAll('[data-ps-day]')].find((n) => { const q = n.getBoundingClientRect(); return v.clientX >= q.left && v.clientX < q.right; }); if (!c || (!mv && Math.abs(v.clientY - y0) < 4 && Math.abs(v.clientX - e.clientX) < 4)) return; mv = true;
+        const s = fit(Math.round(((v.clientY - c.getBoundingClientRect().top) / RH - off) * 4) / 4), d = mon + Number(c.dataset.psDay); if (!past(d, s)) set({ d, s, txt: undefined, err: false, hv: null, wk }); };
+      const up = () => { window.removeEventListener('pointermove', go); window.removeEventListener('pointerup', up); this.drop = mv; setTimeout(() => { this.drop = false; }, 0); };
+      window.addEventListener('pointermove', go); window.addEventListener('pointerup', up);
+    };
+    const cols = W.map((w, i) => { const d = mon + i, hv = S.hv && S.hv.d === d && !past(d, S.hv.s) ? S.hv : null, on = S.d === d, og = !same && !dup && it.d === d; return {
+      i: String(i), w, n: String(num(d)), hc: 'ps-dh' + (d === TODAY ? ' td' : d < TODAY ? ' off' : ''), c: 'ps-co' + (d < TODAY ? ' off' : ''), td: d === TODAY, nowS: 'top:' + NOW * RH + 'px',
+      pastS: 'height:' + (d < TODAY ? 24 : d === TODAY ? NOW : 0) * RH + 'px',
+      busy: B.filter((b) => b[0] === d).map((b) => ({ t: b[3], h: f(b[1]) + '–' + f(b[2]), hh: b[2] - b[1] >= 0.9, c: 'ps-b' + (b[2] - b[1] < 0.6 ? ' sh' : ''), s: box(b[1], b[2]) + ';background:' + C[b[4]] })),
+      orig: og, origS: box(it.s, it.e), hov: !!hv && !(on && hv.s < S.s + len && hv.s + 0.5 > S.s), hovS: hv ? box(hv.s, hv.s + len) : '', hovT: hv ? f(hv.s) + '–' + f(hv.s + len) : '', on, onS: box(S.s, S.s + len),
+      pick: (e) => { if (this.drop || e.target.closest('button')) return; const s = at(e); if (!past(d, s)) set({ d, s, txt: undefined, err: false, hv: null, wk }); },
+      move: (e) => { const s = at(e); if (!S.hv || S.hv.d !== d || S.hv.s !== s) set({ hv: { d, s } }); }, leave: () => set({ hv: null }) }; });
+    const rng = num(mon) + (mm(mon) !== mm(mon + 6) ? '.' + mm(mon) : '') + '–' + num(mon + 6) + '.' + mm(mon + 6);
+    const close = () => P.onClose && P.onClose();
+    return {
+      title: (dup ? 'Duplikuj „' : 'Przenieś „') + it.t + '”',
+      sub: dup ? (it.wo ? 'Kopia trafi do planu bez wyników.' : 'Powstanie jednorazowa kopia z zadaniami do zrobienia.') : it.rec ? 'Przeniesiesz tylko ten dzień. Całą serię zmienisz w „Edytuj”.' : 'Kliknij wolne miejsce albo przeciągnij blok.',
+      range: rng, noPrev: wk <= 0, prev: () => set({ wk: wk - 1 }), next: () => set({ wk: wk + 1 }), now: () => set({ wk: 0 }), close, key: (e) => { if (e.key === 'Escape') close(); },
+      hours: Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0') + ':00'), cols, name: it.t, span: f(S.s) + '–' + f(S.s + len), origT: 'teraz ' + f(it.s), grab, aria: it.t + ', ' + day + ' ' + f(S.s) + '–' + f(S.s + len),
+      clashT: bad ? (S.err ? 'Wpisz godzinę, np. 18:30.' : 'Ten termin już minął.') : hit ? 'Masz już „' + hit[3] + '” (' + f(hit[1]) + '–' + f(hit[2]) + '). Możesz zapisać mimo to.' : '',
+      day, from: S.txt !== undefined ? S.txt : f(S.s), to: 'do ' + f(S.s + len),
+      type: (e) => { const v = e.target.value, m = /^(\d{1,2})[:.]?(\d{2})$/.exec(v.trim()), ok = m && +m[1] < 24 && +m[2] < 60; set(ok ? { txt: v, s: fit(+m[1] + m[2] / 60), err: false } : { txt: v, err: true }); },
+      off: !!bad || same, okT: same ? 'Przenieś' : (dup ? 'Duplikuj na ' : 'Przenieś na ') + day + ', ' + f(S.s),
+      ok: () => P.onPick && P.onPick({ d: S.d, s: S.s, e: S.s + len, t: day + ', ' + f(S.s) })
+    };
+  }
+}
+</script>
+</body>
+</html>

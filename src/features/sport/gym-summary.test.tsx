@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,7 +16,7 @@ const { actions, gym, sessions, router, toast } = vi.hoisted(() => ({
     deleteTemplate: vi.fn(),
   },
   gym: { openGymLog: vi.fn(), saveGymLog: vi.fn(), cancelGymLog: vi.fn(), switchDraftTemplate: vi.fn() },
-  sessions: { undoSession: vi.fn(), deleteItems: vi.fn() },
+  sessions: { undoSession: vi.fn(), deleteItems: vi.fn(), duplicateSession: vi.fn() },
   router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }),
 }));
@@ -26,6 +26,7 @@ vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null 
 vi.mock("./actions", () => actions);
 vi.mock("./gym-actions", () => gym);
 vi.mock("./session-actions", () => sessions);
+vi.mock("@/features/calendar/actions", () => ({ loadSlotBusy: vi.fn(async () => ({ ok: true, busy: [] })) }));
 
 import { workoutData, workoutSet, SESSION, TEMPLATE_PULL } from "./gym-test-data";
 import { GymSummary } from "./gym-summary";
@@ -69,17 +70,18 @@ describe("workout summary", () => {
     expect(sessions.deleteItems).not.toHaveBeenCalled();
   });
 
-  it("\"Duplikuj\" plans a copy on the chosen day", async () => {
+  it("\"Duplikuj\" plans a copy at the chosen day and time", async () => {
     render(<GymSummary data={finishedData()} onEdit={() => {}} />);
-    await pickInMenu(/Duplikuj na inny dzień/);
-    const dialog = within(screen.getByRole("dialog", { name: "Duplikuj na inny dzień" }));
-    // Tomorrow by default; the "Dziś" shortcut changes the day
-    await userEvent.click(dialog.getByRole("button", { name: /^Data:/ }));
-    await userEvent.click(await screen.findByRole("button", { name: "Dziś" }));
-    await userEvent.click(dialog.getByRole("button", { name: "Duplikuj" }));
-    expect(actions.copyWorkout).toHaveBeenCalledWith(SESSION, "2026-11-19");
+    await pickInMenu(/Duplikuj/);
+    const dialog = within(screen.getByRole("dialog", { name: "Duplikuj „Push”" }));
+    const time = dialog.getByRole("textbox", { name: "Godzina startu" });
+    await waitFor(() => expect(time).toBeEnabled());
+    await userEvent.clear(time);
+    await userEvent.type(time, "18:30");
+    await userEvent.click(dialog.getByRole("button", { name: /^Duplikuj na .*18:30$/ }));
+    expect(sessions.duplicateSession).toHaveBeenCalledWith({ sessionId: SESSION }, expect.any(String), "18:30");
     expect(router.push).not.toHaveBeenCalled();
-    expect(toast.mock.calls.at(-1)![0]).toContain("Zaplanowano „Push”");
+    expect(toast.mock.calls.at(-1)![0]).toContain("Skopiowano „Push” na");
     await act(async () => toast.mock.calls.at(-1)![1].action.onClick());
     expect(sessions.undoSession).toHaveBeenCalledWith(NEW, null);
   });

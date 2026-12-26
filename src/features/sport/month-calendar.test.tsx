@@ -30,6 +30,7 @@ function TestCalendar({ changes }: { changes?: Partial<Parameters<typeof MonthCa
       onSkip={noop}
       onMissed={noop}
       onMove={noop}
+      onDuplicate={noop}
       onRestore={noop}
       {...changes}
     />

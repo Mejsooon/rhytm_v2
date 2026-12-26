@@ -18,7 +18,7 @@ import {
   skipReasonSchema,
   sportTargetSchema,
 } from "./schemas";
-import { templateDuration, setsForPlan, sessionsWithValues } from "./template-sets";
+import { templateDuration, setsForPlan, setsFromTemplate, sessionsWithValues } from "./template-sets";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const NO_WORKOUT = "Nie znaleziono treningu.";
@@ -254,6 +254,90 @@ export async function moveSession(
 
   refresh();
   return { ok: true, id: session.id, before: sessionBefore(session) };
+}
+
+// Plans a copy without results and the note; it does not take a plan day of the template. Undo: undoSession(id, null).
+export async function duplicateSession(target: SportTarget, date: IsoDate, start: string): Promise<ChangeResult> {
+  const { supabase, userId } = await signedIn();
+  const parsedTarget = sportTargetSchema.safeParse(target);
+  const parsedSchedule = moveSchema.required({ start: true }).safeParse({ date, start });
+  if (!parsedTarget.success || !parsedSchedule.success) return { ok: false, message: SAVE_ERROR };
+  const newStart = `${parsedSchedule.data.date}T${parsedSchedule.data.start}:00`;
+
+  const query = supabase
+    .from("sport_sessions")
+    .select("id, type, title, start_local, end_local, show_in_calendar, template_id, draft")
+    .eq("user_id", userId);
+  const { data: found, error } = await ("sessionId" in parsedTarget.data
+    ? query.eq("id", parsedTarget.data.sessionId)
+    : query.eq("template_id", parsedTarget.data.templateId).eq("template_date", parsedTarget.data.date)
+  ).maybeSingle();
+  if (error) return { ok: false, message: SAVE_ERROR };
+  // In the plan an occurrence with an open draft is still the template
+  const session = found && !("templateId" in parsedTarget.data && found.draft) ? found : null;
+
+  let copy: Pick<SessionTable["Insert"], "type" | "title" | "template_id" | "show_in_calendar">;
+  let durationMin: number | null;
+  let details: { kind: string; distance_km: number | null } | null = null;
+  let sets: { exercise_id: string; exercise_position: number; set_no: number; set_type: string }[] = [];
+  if (session) {
+    copy = { type: session.type, title: session.title, template_id: session.template_id, show_in_calendar: session.show_in_calendar };
+    durationMin = session.end_local ? minutesBetween(session.start_local, session.end_local) : null;
+    if (session.type === "gym") {
+      const { data, error: setsError } = await supabase
+        .from("gym_sets")
+        .select("exercise_id, exercise_position, set_no, set_type")
+        .eq("session_id", session.id)
+        .eq("user_id", userId);
+      if (setsError) return { ok: false, message: SAVE_ERROR };
+      sets = data ?? [];
+    } else {
+      const { data, error: detailsError } = await supabase
+        .from(session.type === "run" ? "runs" : "activities")
+        .select("kind, distance_km, duration_s")
+        .eq("session_id", session.id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (detailsError || !data) return { ok: false, message: SAVE_ERROR };
+      details = { kind: data.kind, distance_km: data.distance_km };
+      if (data.duration_s) durationMin ??= Math.max(1, Math.round(data.duration_s / 60));
+    }
+  } else {
+    if (!("templateId" in parsedTarget.data)) return { ok: false, message: NO_WORKOUT };
+    const { templateId } = parsedTarget.data;
+    const { data: template, error: templateError } = await supabase
+      .from("workout_templates")
+      .select("name")
+      .eq("id", templateId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (templateError) return { ok: false, message: SAVE_ERROR };
+    if (!template) return { ok: false, message: NO_WORKOUT };
+    copy = { type: "gym", title: template.name, template_id: templateId, show_in_calendar: true };
+    durationMin = await templateDuration(supabase, userId, templateId);
+    if (durationMin === null) return { ok: false, message: SAVE_ERROR };
+  }
+
+  const { data: inserted, error: insertError } = await supabase
+    .from("sport_sessions")
+    .insert({ ...copy, user_id: userId, start_local: newStart, end_local: durationMin === null ? null : plusMinutes(newStart, durationMin) })
+    .select("id")
+    .single();
+  if (insertError || !inserted) return { ok: false, message: SAVE_ERROR };
+
+  const own = { user_id: userId, session_id: inserted.id };
+  let saved = true;
+  if (details) saved = !(await supabase.from(copy.type === "run" ? "runs" : "activities").insert({ ...own, ...details })).error;
+  else if (sets.length > 0) saved = !(await supabase.from("gym_sets").insert(sets.map((s) => ({ ...s, ...own, weight_kg: null, reps: null, done: false })))).error;
+  // A template occurrence, also a missed one, has no sets of its own yet
+  else if (copy.template_id) saved = await setsFromTemplate(supabase, userId, inserted.id, copy.template_id);
+  if (!saved) {
+    await supabase.from("sport_sessions").delete().eq("id", inserted.id).eq("user_id", userId);
+    return { ok: false, message: SAVE_ERROR };
+  }
+
+  refresh();
+  return { ok: true, id: inserted.id, before: null };
 }
 
 export async function restoreToPlan(sessionId: string): Promise<ChangeResult> {

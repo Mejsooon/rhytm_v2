@@ -820,7 +820,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <header class="top">
       <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">Humaday</a><span aria-hidden="true">/</span><a href="CMSport.dc.html" class="cr">Sport</a><span aria-hidden="true">/</span><b>Push · czw. 12.11</b></div>
       <div class="acts"><dc-import name="CMAskSwitch" hint-size="176px,34px"></dc-import><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><span class="anc"><button type="button" class="btn ic" aria-label="Więcej akcji" aria-haspopup="menu" aria-expanded="{{mE}}" onClick="{{togMore}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
-  <sc-if value="{{mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 230px"><button type="button" role="menuitem" class="mit sm1" onClick="{{asTpl}}"><span class="mt"><b>Zapisz jako szablon</b><small>ćwiczenia i liczba serii</small></span></button><button type="button" role="menuitem" class="mit sm1" onClick="{{dup}}"><span class="mt"><b>Duplikuj na inny dzień</b></span></button><div class="msep"></div><a href="CMSport.dc.html" role="menuitem" class="mit sm1" style="color: #b42318"><span class="mt"><b>Usuń trening</b></span></a></div></sc-if></span>
+  <sc-if value="{{mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 230px"><button type="button" role="menuitem" class="mit sm1" onClick="{{asTpl}}"><span class="mt"><b>Zapisz jako szablon</b><small>ćwiczenia i liczba serii</small></span></button><button type="button" role="menuitem" class="mit sm1" onClick="{{dup}}"><span class="mt"><b>Duplikuj</b></span></button><div class="msep"></div><a href="CMSport.dc.html" role="menuitem" class="mit sm1" style="color: #b42318"><span class="mt"><b>Usuń trening</b></span></a></div></sc-if></span>
 <a href="CMGymLog.dc.html" class="btn">Edytuj</a><a href="CMGymLog.dc.html" class="btn p">Zapisz kolejny trening</a></div>
     </header>
     <div class="page">
@@ -866,23 +866,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </div>
   </main>
 
-  <!-- Duplikuj na inny dzień: Dialog + Popover z Calendar -->
-  <sc-if value="{{dupOn}}" hint-placeholder-val="{{false}}">
-    <div class="scrim" onClick="{{dupX}}"></div>
-    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dup-t" onKeyDown="{{escKey}}">
-      <div class="dlg-h"><div><h2 id="dup-t">Duplikuj na inny dzień</h2><p class="sm mut">Ćwiczenia i serie trafią do planu wybranego dnia, bez wartości.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{dupX}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b"><button type="button" class="sel-t pk" style="align-self: flex-start" aria-label="Data: {{dupT}}" aria-haspopup="dialog" aria-expanded="{{dupE}}" onClick="{{togDup}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><b class="num">{{dupT}}</b></button></div>
-      <div class="dlg-f"><button type="button" class="btn" onClick="{{dupX}}">Anuluj</button><button type="button" class="btn p" onClick="{{dupGo}}">Duplikuj</button></div>
-      <sc-if value="{{dupC}}" hint-placeholder-val="{{false}}">
-        <div class="sel-x" onClick="{{dupCx}}"></div>
-        <div class="sel-p selfl mcal" role="dialog" aria-label="Wybierz datę" style="left: 20px; top: 130px">
-          <div class="mc-h"><b>Listopad 2026</b></div>
-          <div class="mc-g"><span>pn</span><span>wt</span><span>śr</span><span>cz</span><span>pt</span><span>sb</span><span>nd</span><sc-for list="{{dupDs}}" as="d" hint-placeholder-count="36"><button type="button" class="{{d.cls}}" aria-pressed="{{d.on}}" aria-label="{{d.aria}}" disabled="{{d.off}}" onClick="{{d.pick}}">{{d.n}}</button></sc-for></div>
-          <div class="mc-f"><button type="button" class="btn s" onClick="{{dupToday}}">Dziś</button><button type="button" class="btn s" onClick="{{dupTom}}">Jutro</button></div>
-        </div>
-      </sc-if>
-    </div>
-  </sc-if>
+  <!-- Duplikuj: wspólne okno „Wybierz termin” -->
+  <sc-if value="{{dupOn}}" hint-placeholder-val="{{false}}"><dc-import name="CMPickSlot" mode="dup" item="{{dupI}}" on-close="{{dupX}}" on-pick="{{dupGo}}" hint-size="0,0"></dc-import></sc-if>
 
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
     <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if></div>
@@ -950,9 +935,7 @@ class Component extends DCLogic {
       ['Wznosy bokiem', 'WB', ['#eef2fd', '#1d3b8f'], 'plan 3 × 12–15', false, [['1', '10 × 15', ''], ['2', '10 × 14', ''], ['D', '6 × 20', 'dr']], 410, 380, 'szac. 1RM 15 kg · przerwy 1:30']
     ];
     const kgT = (v) => String(v).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-    // „Duplikuj na inny dzień”: domyślnie jutro
-    const DN = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'], dT = (d) => DN[new Date(Date.UTC(2026, 10, d)).getUTCDay()] + ' ' + d + '.11';
-    const dupOn = st.dupOn === undefined ? P.open === 'dup' : st.dupOn, dupD = st.dupD || 18;
+    const dupOn = st.dupOn === undefined ? P.open === 'dup' : st.dupOn;
     const open = st.open || {};
     const mx = 1944;
     return {
@@ -973,13 +956,10 @@ class Component extends DCLogic {
       prs: [['Wyciskanie na ławce', '72,5 kg × 5 · szac. 1RM 84,5 kg', '+0,5 kg'], ['Wyciskanie hantli skos', '26 kg × 10 · szac. 1RM 34,5 kg', '+2,5 kg'], ['Pompki na poręczach', 'mc × 10 · najwięcej powtórzeń', '+1 powt.']].map((r) => ({ n: r[0], v: r[1], d: r[2] })),
       mOn: st.pop === 'm', mE: st.pop === 'm' ? 'true' : 'false', togMore: () => set({ pop: st.pop === 'm' ? null : 'm' }),
       asTpl: () => set({ pop: null, toast: 'Zapisano szablon „Push (12.11)”', canUndo: true }),
-      dup: () => set({ pop: null, dupOn: true, dupC: false, toast: null }),
-      dupOn, dupX: () => set({ dupOn: false, dupC: false }), dupT: dT(dupD), dupC: !!st.dupC, dupE: st.dupC ? 'true' : 'false', togDup: () => set({ dupC: !st.dupC }), dupCx: () => set({ dupC: false }),
-      dupDs: Array.from({ length: 36 }, (_, i) => i - 5).map((d) => ({ n: d < 1 ? '' : String(d), off: d < 17, cls: 'mcd' + (d < 17 ? ' pst' : '') + (d === 17 ? ' td' : ''), on: d === dupD ? 'true' : 'false', aria: d < 1 ? '' : d + ' listopada', pick: () => set({ dupD: d, dupC: false }) })),
-      dupToday: () => set({ dupD: 17, dupC: false }), dupTom: () => set({ dupD: 18, dupC: false }),
-      dupGo: () => set({ dupOn: false, dupC: false, toast: 'Zaplanowano „Push” · ' + dT(dupD), canUndo: true }),
+      dup: () => set({ pop: null, dupOn: true, toast: null }),
+      dupOn, dupI: { t: 'Push', d: 12, s: 16, e: 17 + 1 / 30, wo: true }, dupX: () => set({ dupOn: false }), dupGo: (r) => set({ dupOn: false, toast: 'Skopiowano „Push” na ' + r.t, canUndo: true }),
       popOn: !!st.pop, closePop: () => set({ pop: null }),
-      escKey: (e) => { if (e && e.key === 'Escape') set(st.dupC ? { dupC: false } : { pop: null, dupOn: false }); },
+      escKey: (e) => { if (e && e.key === 'Escape') set({ pop: null, dupOn: false }); },
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo, undo: () => set({ toast: null })
     };
   }

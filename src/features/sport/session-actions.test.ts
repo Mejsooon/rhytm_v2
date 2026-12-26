@@ -21,6 +21,7 @@ vi.mock("./actions", () => ({ planGymSession }));
 
 import {
   deleteItems,
+  duplicateSession,
   extendRun,
   markMissed,
   moveSession,
@@ -61,6 +62,7 @@ describe("without a session", () => {
   it.each([
     ["markMissed", () => markMissed({ sessionId: SESSION }, null)],
     ["moveSession", () => moveSession({ sessionId: SESSION }, "2026-12-05")],
+    ["duplicateSession", () => duplicateSession({ sessionId: SESSION }, "2026-12-05", "18:30")],
     ["restoreToPlan", () => restoreToPlan(SESSION)],
     ["extendRun", () => extendRun(SESSION, 15)],
     ["undoSession", () => undoSession(SESSION, null)],
@@ -88,6 +90,50 @@ const row = (changes: object = {}) => ({
 });
 const occurrence = { templateId: TEMPLATE, date: "2026-12-01" };
 const set = (changes: object = {}) => ({ session_id: SESSION, done: false, weight_kg: null, reps: null, duration_s: null, distance_km: null, ...changes });
+
+describe("duplicateSession", () => {
+  const COPY = "b1000000-0000-4000-8000-000000000002";
+  const copyOf = (source: object | null) => {
+    const inserted = fakeTable({ single: { id: COPY } });
+    tables.sport_sessions = [fakeTable({ single: source }), inserted];
+    return inserted;
+  };
+
+  it("a done run becomes a plan with the distance, without results", async () => {
+    const inserted = copyOf(row({ type: "run", title: "Spokojny", completed: true, end_local: null }));
+    tables.runs = fakeTable({ single: { kind: "easy", distance_km: 8, duration_s: 2700 } });
+    expect(await duplicateSession({ sessionId: SESSION }, "2026-12-05", "18:30")).toEqual({ ok: true, id: COPY, before: null });
+    expect(inserted.insert).toHaveBeenCalledWith({
+      user_id: "u1", type: "run", title: "Spokojny", template_id: null, show_in_calendar: true,
+      start_local: "2026-12-05T18:30:00", end_local: "2026-12-05T19:15:00",
+    });
+    expect(table("runs").insert).toHaveBeenCalledWith({ user_id: "u1", session_id: COPY, kind: "easy", distance_km: 8 });
+  });
+
+  it("a gym workout keeps its exercises and series without values", async () => {
+    copyOf(row({ title: "Push", template_id: TEMPLATE }));
+    tables.gym_sets = fakeTable({ data: [{ exercise_id: "e1", exercise_position: 1, set_no: 1, set_type: "W" }] });
+    expect(await duplicateSession({ sessionId: SESSION }, "2026-12-05", "18:30")).toMatchObject({ ok: true });
+    expect(table("gym_sets").insert).toHaveBeenCalledWith([
+      { exercise_id: "e1", exercise_position: 1, set_no: 1, set_type: "W", user_id: "u1", session_id: COPY, weight_kg: null, reps: null, done: false },
+    ]);
+  });
+
+  it("a template occurrence takes the series of the template and no plan day", async () => {
+    const inserted = copyOf(null);
+    tables.workout_template_items = fakeTable({ data: [{ exercise_id: "e1", position: 1, sets_count: 2, rest_s: 90 }] });
+    expect(await duplicateSession(occurrence, "2026-12-05", "18:30")).toMatchObject({ ok: true });
+    expect(inserted.insert).toHaveBeenCalledWith(expect.not.objectContaining({ template_date: expect.anything() }));
+    expect(table("gym_sets").insert.mock.calls[0][0]).toHaveLength(2);
+  });
+
+  it("without its details the copy is removed", async () => {
+    const inserted = copyOf(row({ type: "run", title: "Spokojny" }));
+    tables.runs = [fakeTable({ single: { kind: "easy", distance_km: 8, duration_s: null } }), fakeTable({ error: { message: "x" } })];
+    expect(await duplicateSession({ sessionId: SESSION }, "2026-12-05", "18:30")).toMatchObject({ ok: false });
+    expect(inserted.delete).toHaveBeenCalled();
+  });
+});
 
 describe("markMissed", () => {
   it("a missed occurrence creates a session with the reason, without sets and template_skips", async () => {

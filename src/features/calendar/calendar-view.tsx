@@ -11,15 +11,18 @@ import {
   type HabitBlockItem,
 } from "@/features/habits/block-items";
 import { isMinutes } from "@/features/habits/model";
+import { showLimit } from "@/features/plan/limits";
 import { applyChange, saveDay, type DayQueue } from "@/features/habits/use-habits-store";
-import { sportStatus, type SportItem } from "@/features/sport/model";
+import { duplicateSession, moveSession, undoSession, type SessionBefore } from "@/features/sport/session-actions";
+import { hhmm, sportStatus, type SportItem } from "@/features/sport/model";
 import { useUndoToast } from "@/features/sport/sport-dialog";
+import { targetOf } from "@/features/sport/week-model";
 import { movePoint, restoreSkipped, setBookingCalendar, setPointCalendar, undoTrip, type TripResult } from "@/features/travel/actions";
 import { isLastTripToast, nextTripToast } from "@/features/travel/use-trip-save";
 import { tripDays, tripEvents, type TripData, type TripEvent } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { Json } from "@/types/database";
-import { changeOccurrence, loadMoveBusy } from "./actions";
+import { changeOccurrence, createBlock, loadMoveBusy } from "./actions";
 import { AgendaView } from "./agenda-view";
 import { BlockDialog, type BlockDialogInitial } from "./block-dialog";
 import { BlockPopover } from "./block-popover";
@@ -40,7 +43,7 @@ import {
 import { MonthGrid } from "./month-grid";
 import { NewEntryPopover } from "./new-entry-popover";
 import { MoveDialog } from "@/features/today/move-dialog";
-import { slotShort, type Busy } from "@/features/today/slots-model";
+import type { Busy } from "@/features/today/slots-model";
 import {
   moveOccurrence,
   restoreOccurrence,
@@ -61,6 +64,8 @@ import { TrainingPopover } from "./training-popover";
 import { withoutSecondPart, longDateRange, tripBars, tripBlocks, type SkippedItem, type TripBlock } from "./trip-model";
 import { TripPopover } from "./trip-popover";
 import { ScopeDialog } from "./scope-dialog";
+import { SlotDialog } from "./slot-dialog";
+import { slotText, type Slot, type SlotItem } from "./slot-model";
 import {
   isHiddenByJob,
   planScopeChange,
@@ -894,8 +899,9 @@ export function CalendarView({
       return;
     }
     setMoving(null);
+    setPicking(null);
     announce(
-      `„${b.title}” przeniesione na ${slotShort(to.date, to.startMin, today, data.profile.clock)}`,
+      `„${b.title}” przeniesiony na ${slotText(to, data.profile.clock)}`,
       scope === "all"
         ? () =>
             void restoreOccurrence({
@@ -909,6 +915,63 @@ export function CalendarView({
         : null,
     );
     router.refresh();
+  }
+  const [picking, setPicking] = useState<{ item: SlotItem; duplicate: boolean; save: (to: Slot) => Promise<unknown> } | null>(null);
+  function pickSlot(next: NonNullable<typeof picking>) {
+    setSelectedKey(null);
+    setPicking(next);
+  }
+  // Not optimistic: an error leaves the dialog open
+  async function saveSlot(
+    action: Promise<{ ok: true; id?: string; before?: SessionBefore } | { ok: false; message: string }>,
+    text: string,
+    undo: (id: string, before: SessionBefore) => ReturnType<typeof changeOccurrence>,
+  ) {
+    const result = await action.catch(() => null);
+    if (!result?.ok) {
+      if (!showLimit(result)) toast.error(result?.message ?? SAVE_ERROR);
+      return;
+    }
+    setPicking(null);
+    const { id, before = null } = result;
+    undoToast(text, id ? () => undo(id, before) : undefined);
+    router.refresh();
+  }
+  // A one-off copy with its own tasks to do again; project tasks stay with the original
+  function copyBlock(o: Occurrence, to: Slot) {
+    const originalDate = o.key.slice(o.blockId.length + 1);
+    const project = data.blockProjects.get(o.blockId);
+    return saveSlot(
+      createBlock({
+        title: o.title,
+        categoryId: data.categories.some((c) => c.id === o.categoryId && c.is_system) ? null : o.categoryId,
+        ...to,
+        durationMin: o.durationMin,
+        recurrence: null,
+        note: o.note ?? "",
+        remind: o.remind,
+        tasks: data.tasks
+          .filter((t) => t.block_id === o.blockId && t.occurrence_date === originalDate && t.project_task_id === null)
+          .sort((a, b) => a.position - b.position)
+          .map((t) => t.title),
+        // The server links only an open project
+        project: project && ["wip", "plan"].includes(project.status) ? { id: project.id, origin: project.origin === "project" ? "project" : "calendar" } : undefined,
+      }),
+      `Skopiowano „${o.title}” na ${slotText(to, data.profile.clock)}`,
+      (id) => changeOccurrence({ blockId: id, date: to.date, scope: "all", delete: true, discard: true }),
+    );
+  }
+  function pickWorkout(item: SportItem, duplicate: boolean) {
+    pickSlot({
+      item: { ...item, workout: true },
+      duplicate,
+      save: (to) =>
+        saveSlot(
+          (duplicate ? duplicateSession : moveSession)(targetOf(item), to.date, hhmm(to.startMin)),
+          duplicate ? `Skopiowano „${item.title}” na ${slotText(to, data.profile.clock)}` : `„${item.title}” przeniesiony na ${slotText(to, data.profile.clock)}`,
+          undoSession,
+        ),
+    });
   }
   // The dialog opens only with the busy times from the server (suggestions reach today+6)
   async function openMove(b: TodayBlock) {
@@ -1084,6 +1147,17 @@ export function CalendarView({
           side={agenda ? "bottom" : "right"}
           applyOptimistic={applyOptimistic}
           onEdit={() => editBlock(selectedOccurrence)}
+          onDuplicate={() =>
+            pickSlot({ item: { ...selectedOccurrence, workout: false }, duplicate: true, save: (to) => copyBlock(selectedOccurrence, to) })
+          }
+          onMove={
+            ["done", "partial"].includes(todayBlockByKey.get(selectedOccurrence.key)?.status ?? "planned")
+              ? undefined
+              : () => {
+                  const b = todayBlockByKey.get(selectedOccurrence.key);
+                  if (b) pickSlot({ item: { ...selectedOccurrence, workout: false }, duplicate: false, save: (to) => moveBlock(b, to, "all") });
+                }
+          }
           onDelete={() => {
             if (selectedOccurrence.recurrence) deleteBlock(selectedOccurrence);
             else {
@@ -1119,6 +1193,20 @@ export function CalendarView({
           // Agenda rows take the full width of the card: the popover opens below the row
           side={agenda ? "bottom" : "right"}
           onClose={() => setSelectedKey((current) => (current === selectedWorkout.key ? null : current))}
+          onDuplicate={() => pickWorkout(selectedWorkout, true)}
+          onMove={() => pickWorkout(selectedWorkout, false)}
+        />
+      )}
+      {picking && (
+        <SlotDialog
+          item={picking.item}
+          duplicate={picking.duplicate}
+          today={today}
+          nowMin={nowMinutes}
+          clock={data.profile.clock}
+          weekStart={weekStart}
+          onPick={picking.save}
+          onClose={() => setPicking(null)}
         />
       )}
       {moving && (
@@ -1128,6 +1216,8 @@ export function CalendarView({
           today={today}
           nowMin={nowMinutes}
           clock={data.profile.clock}
+          weekStart={weekStart}
+          recurring={occurrences.find((o) => o.key === moving.block.key)?.recurring}
           categoryName={data.categories.find((c) => c.id === moving.block.categoryId)?.name ?? null}
           onLeave={(reason) => leaveMissed(moving.block, reason)}
           onMove={(to, scope) => moveBlock(moving.block, to, scope)}

@@ -40,6 +40,8 @@ export function TrainingPopover({
   status,
   anchor,
   onClose,
+  onDuplicate,
+  onMove,
   clock = "24",
   side = "right",
   align = "start",
@@ -49,6 +51,8 @@ export function TrainingPopover({
   // The clicked workout; detached from the DOM (for example after a refresh) it closes the popover
   anchor: HTMLElement | null;
   onClose: () => void;
+  onDuplicate: () => void;
+  onMove: () => void;
   clock?: "24" | "12";
   // Agenda rows take the full width, so there it opens below the row
   side?: "right" | "bottom";
@@ -97,7 +101,7 @@ export function TrainingPopover({
           // A click on another entry has already opened the next popover: returning the focus would close it at once
           if (connectedAnchor.isConnected && !document.querySelector("[data-slot=popover-content]")) connectedAnchor.focus();
         }}
-        className="relative flex max-h-(--radix-popover-content-available-height) w-[300px] flex-col overflow-y-auto rounded-[8px] border-black/[.07] p-3.5 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]"
+        className="relative flex max-h-(--radix-popover-content-available-height) w-[344px] flex-col overflow-y-auto rounded-[8px] border-black/[.07] p-3.5 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]"
       >
         <Button
           variant="ghost"
@@ -142,8 +146,16 @@ export function TrainingPopover({
         </p>
         <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#f0f0f2] pt-3">
           <Button variant="outline" size="sm" asChild className={BUTTON}>
-            <Link href={sportItemHref(item)}>Przejdź do treningu</Link>
+            <Link href={sportItemHref(item)}>Otwórz trening</Link>
           </Button>
+          <Button variant="outline" size="sm" onClick={onDuplicate} className={BUTTON}>
+            Duplikuj
+          </Button>
+          {status !== "done" && (
+            <Button variant="outline" size="sm" onClick={onMove} className={BUTTON}>
+              Przenieś
+            </Button>
+          )}
         </div>
       </PopoverContent>
     </Popover>

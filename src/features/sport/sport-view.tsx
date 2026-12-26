@@ -14,6 +14,8 @@ import { PageHeading } from "@/components/page-heading";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button as UiButton } from "@/components/ui/button";
 import { minutesNow } from "@/features/calendar/load-calendar";
+import { SlotDialog } from "@/features/calendar/slot-dialog";
+import { slotText, type Slot } from "@/features/calendar/slot-model";
 import { useDeferredDelete } from "@/features/calendar/use-deferred-delete";
 import { addDays, isoWeekNumber } from "@/features/calendar/view-range";
 import { openSearch } from "@/features/search/open-search";
@@ -35,6 +37,7 @@ import { RunResultDialog } from "./run-result-dialog";
 import { RunSteps } from "./run-steps";
 import {
   deleteItems,
+  duplicateSession,
   extendRun,
   markMissed,
   moveSession,
@@ -42,7 +45,6 @@ import {
   undoSession,
   type ChangeResult,
   type SessionBefore,
-  type SportTarget,
 } from "./session-actions";
 import { SportAddMenu } from "./sport-add-menu";
 import { SAVE_ERROR, useUndoToast } from "./sport-dialog";
@@ -51,18 +53,14 @@ import { SportHistory } from "./sport-history";
 import { SportOwn } from "./sport-own";
 import { RecordsPanel, UpcomingPanel } from "./sport-panels";
 import { SportTime } from "./sport-time";
-import { SportWeek, weekRange, type PlanPrefill } from "./sport-week";
+import { SportWeek, type PlanPrefill } from "./sport-week";
 import { monthReadouts, ownReadouts, ownSummary, sportKpis } from "./stats-model";
 import { useSportClock } from "./use-sport-clock";
-import { shortDay, isOwn, moveDays, ownSport, ownSports, weekModel, type ExtendableRun } from "./week-model";
+import { shortDay, isOwn, ownSport, ownSports, planDay, targetOf, weekModel, weekRange, type ExtendableRun } from "./week-model";
 
 const BTN = "border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4";
 const BTN_S = "h-8 border-black/10 bg-white px-3 text-[13.5px] hover:bg-[#f6f6f6] hover:text-foreground";
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-
-// Plan day of a template occurrence from the key t:{template}:{day}: `date` may already be after an optimistic move
-const planDay = (i: SportItem): IsoDate => i.key.slice(-10);
-const targetOf = (i: SportItem): SportTarget => (i.sessionId ? { sessionId: i.sessionId } : { templateId: i.templateId ?? "", date: planDay(i) });
 
 type Deletion = { id: string; items: SportItem[]; draftId?: string };
 
@@ -436,33 +434,51 @@ export function SportView({
     undoToast(text, () => undoSession(saved.id, saved.before));
   }
 
-  const [missed, setMissed] = useState<{ item: SportItem; onlyMove: boolean } | null>(null);
+  const [missed, setMissed] = useState<SportItem | null>(null);
+  const [picking, setPicking] = useState<{ item: SportItem; duplicate: boolean } | null>(null);
   // The workout from which the dialog was opened gets focus after closing (when it is gone, the week card or the
   // history gets it)
   const dialogItem = useRef<string | null>(null);
   const dialogCard = useRef<HTMLDivElement | null>(null);
   const card = useRef<HTMLDivElement>(null);
   const history = useRef<HTMLDivElement>(null);
-  function ask(item: SportItem, onlyMove: boolean, origin = card) {
+  function askFrom(item: SportItem, origin = card) {
     dialogItem.current = item.key;
     dialogCard.current = origin.current;
-    setMissed({ item, onlyMove });
+  }
+  function askMissed(item: SportItem, origin = card) {
+    askFrom(item, origin);
+    setMissed(item);
+  }
+  function pickSlot(item: SportItem, duplicate: boolean, origin = card) {
+    askFrom(item, origin);
+    setPicking({ item, duplicate });
   }
   function returnFocus(e: Event) {
     e.preventDefault();
+    // "Wybierz termin" took the place of the missed dialog and already holds focus
+    if (document.querySelector("[data-slot=dialog-content]")) return;
     const focusTargets = [...(dialogCard.current?.querySelectorAll<HTMLElement>("[data-workout]") ?? [])];
     (focusTargets.find((k) => k.dataset.workout === dialogItem.current) ?? dialogCard.current?.querySelector<HTMLElement>("section"))?.focus();
   }
   const skipped = (skipReason: SkipReason | null) => ({ skippedAt: new Date().toISOString(), skipReason });
-  async function confirmMissed(i: SportItem, r: Parameters<Parameters<typeof MissedDialog>[0]["onConfirm"]>[0]) {
-    const ok = await (r.kind === "leave"
-      ? change(i, skipped(r.reason), () => markMissed(targetOf(i), r.reason), `„${i.title}” niezrobiony${r.reason ? ` · ${SKIP_REASONS[r.reason].toLowerCase()}` : ""}`)
-      : change(i, { date: r.date, skippedAt: null, skipReason: null }, () => moveSession(targetOf(i), r.date), `„${i.title}” przeniesiony na ${shortDay(r.date)}`));
-    // An error leaves the dialog open
-    if (!ok) return;
+  // An error leaves the dialog open
+  async function leaveMissed(i: SportItem, reason: SkipReason | null) {
+    const text = `„${i.title}” niezrobiony${reason ? ` · ${SKIP_REASONS[reason].toLowerCase()}` : ""}`;
+    if (!(await change(i, skipped(reason), () => markMissed(targetOf(i), reason), text))) return;
     // A template occurrence comes back from the server as a session with a new key, so its tile is about to disappear
     if (!i.sessionId) dialogItem.current = null;
     setMissed(null);
+  }
+  async function saveSlot({ item: i, duplicate }: { item: SportItem; duplicate: boolean }, to: Slot) {
+    const start = hhmm(to.startMin);
+    const when = slotText(to, profile.clock);
+    const ok = await (duplicate
+      ? change(i, {}, () => duplicateSession(targetOf(i), to.date, start), `Skopiowano „${i.title}” na ${when}`)
+      : change(i, { ...to, skippedAt: null, skipReason: null }, () => moveSession(targetOf(i), to.date, start), `„${i.title}” przeniesiony na ${when}`));
+    if (!ok) return;
+    if (!duplicate && !i.sessionId) dialogItem.current = null;
+    setPicking(null);
   }
   const skip = (i: SportItem) =>
     void change(i, skipped(null), () => markMissed(targetOf(i), null), `Pominięto „${i.title}” · ${shortDay(i.date)}`);
@@ -573,8 +589,9 @@ export function SportView({
                 details={details}
                 clock={clock}
                 busy={saving}
-                onMissed={(item) => ask(item, false)}
-                onMove={(item) => ask(item, true)}
+                onMissed={(item) => askMissed(item)}
+                onMove={(item) => pickSlot(item, false)}
+                onDuplicate={(item) => pickSlot(item, true)}
                 onSkip={skip}
                 onRestore={restore}
                 onResult={enterResult}
@@ -617,8 +634,9 @@ export function SportView({
                 onResult={enterResult}
                 onReschedule={edit}
                 onSkip={skip}
-                onMissed={(item) => ask(item, false, history)}
-                onMove={(item) => ask(item, true, history)}
+                onMissed={(item) => askMissed(item, history)}
+                onMove={(item) => pickSlot(item, false, history)}
+                onDuplicate={(item) => pickSlot(item, true, history)}
                 onRestore={restore}
               />
             </div>
@@ -628,13 +646,27 @@ export function SportView({
 
       {missed && (
         <MissedDialog
-          item={missed.item}
-          status={sportStatus(missed.item, clock)}
-          days={moveDays(items, missed.item, clock)}
-          today={today}
-          onlyMove={missed.onlyMove}
-          onConfirm={(r) => confirmMissed(missed.item, r)}
+          item={missed}
+          status={sportStatus(missed, clock)}
+          onLeave={(reason) => leaveMissed(missed, reason)}
+          onMove={() => {
+            setMissed(null);
+            setPicking({ item: missed, duplicate: false });
+          }}
           onClose={() => setMissed(null)}
+          onCloseAutoFocus={returnFocus}
+        />
+      )}
+      {picking && (
+        <SlotDialog
+          item={{ ...picking.item, workout: true }}
+          duplicate={picking.duplicate}
+          today={today}
+          nowMin={clock.nowMin}
+          clock={profile.clock}
+          weekStart={profile.weekStart}
+          onPick={(to) => saveSlot(picking, to)}
+          onClose={() => setPicking(null)}
           onCloseAutoFocus={returnFocus}
         />
       )}

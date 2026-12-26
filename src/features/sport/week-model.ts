@@ -3,6 +3,7 @@ import type { TrackedSports } from "@/features/today/model";
 import type { SportProfile } from "./load-sport";
 import { plPlural, sportStatus, type IsoDate, type SportClock, type SportItem, type SportStatus } from "./model";
 import { weekStartOf } from "./overview-model";
+import type { SportTarget } from "./session-actions";
 
 export type WeekGoal = { key: "km" | "workouts" | "own"; label: string; done: number; planned: number; goal: number; missing: number };
 // A planned run with a saved distance (only such a run can be extended)
@@ -130,11 +131,12 @@ export function weekModel(items: SportItem[], p: SportProfile, c: SportClock) {
   return { from, to, goals, days, title, next, gap, covered: goals.length > 0 && gap === null };
 }
 
-// 6 days from tomorrow, without the day of the workout itself; free = without another workout (a missed one does not
-// take the day)
-export function moveDays(items: SportItem[], item: SportItem, c: SportClock): { date: IsoDate; free: boolean }[] {
-  return Array.from({ length: 7 }, (_, i) => addDays(c.today, i + 1))
-    .filter((date) => date !== item.date)
-    .slice(0, 6)
-    .map((date) => ({ date, free: !items.some((x) => x.date === date && x.key !== item.key && sportStatus(x, c) !== "missed") }));
+// "16–22.11", and across months "30.11–6.12"
+export function weekRange(from: IsoDate, to: IsoDate): string {
+  const dayText = (d: IsoDate) => `${Number(d.slice(8))}.${d.slice(5, 7)}`;
+  return `${from.slice(5, 7) === to.slice(5, 7) ? Number(from.slice(8)) : dayText(from)}–${dayText(to)}`;
 }
+
+// Plan day of a template occurrence from the key t:{template}:{day}: `date` may already be after an optimistic move
+export const planDay = (i: SportItem): IsoDate => i.key.slice(-10);
+export const targetOf = (i: SportItem): SportTarget => (i.sessionId ? { sessionId: i.sessionId } : { templateId: i.templateId ?? "", date: planDay(i) });

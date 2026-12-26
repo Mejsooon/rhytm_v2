@@ -131,6 +131,7 @@ function Wrapper({
       onConfirm={() => {}}
       onMissed={() => {}}
       onEdit={onEdit}
+      onDuplicate={() => {}}
       onDelete={onDelete}
       onClose={onClose}
     />

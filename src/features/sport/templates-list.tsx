@@ -29,7 +29,7 @@ import { estimateMinutes, formatLastUsed, plPlural } from "./model";
 import { SAVE_ERROR } from "./sport-dialog";
 import { SEG_ITEM } from "./sport-filters";
 import { plainText } from "./sport-table-model";
-import { weekRange } from "./sport-week";
+import { weekRange } from "./week-model";
 
 const DAYS = ["", "pn", "wt", "śr", "cz", "pt", "sb", "nd"];
 const FULL_DAYS = ["", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
