@@ -93,14 +93,14 @@ body{margin:0;background:#fafafa}
     <div class="ps-f">
       <span class="dy">{{day}}</span>
       <label>od <input inputmode="numeric" value="{{from}}" onChange="{{type}}" onInput="{{type}}"></label><span class="to">{{to}}</span>
-      <span class="ps-w" role="status">{{clashT}}</span>
+      <span class="ps-w" role="status" style="{{clashS}}">{{clashT}}</span>
       <button type="button" class="ps-bt" onClick="{{close}}">Anuluj</button>
       <button type="button" class="ps-bt p" disabled="{{off}}" onClick="{{ok}}">{{okT}}</button>
     </div>
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"select","options":["move","dup"],"default":"move"},"clash":{"editor":"boolean","default":false},"item":{"editor":null,"default":null},"onClose":{"editor":null,"default":null},"onPick":{"editor":null,"default":null},"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"select","options":["move","dup"],"default":"move"},"clash":{"editor":"boolean","default":false},"full":{"editor":"boolean","default":false},"item":{"editor":null,"default":null},"onClose":{"editor":null,"default":null},"onPick":{"editor":null,"default":null},"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   componentDidMount() { this.sc = Math.max(0, Math.min(8, this.it().s - 5)) * 44 - 6; this.keep(); }
   componentDidUpdate() { this.keep(); }
@@ -116,17 +116,18 @@ class Component extends DCLogic {
     const near = past(it.d, it.s) ? (past(TODAY, it.s) ? TODAY + 1 : TODAY) : it.d;
     const C = { st: '#eef2fd;border-color:#d3ddfa;color:#1d3b8f', pr: '#f5efff;border-color:#dcc9fa;color:#441f80', sp: '#fff1e8;border-color:#fbd5bd;color:#9a3412', dm: '#fdf6dc;border-color:#f2e2a6;color:#713f12' };
     const B = [[16, 8, 10, 'Matematyka — ćwiczenia', 'st'], [16, 13, 15, 'Statystyka', 'st'], [16, 17, 18.5, 'Siłownia — plecy', 'sp'], [16, 19, 20.5, 'Ekonomia — projekt', 'pr'], [17, 7, 7.5, 'Poranna rutyna', 'dm'], [17, 10, 12.5, 'Blog — wpisy', 'pr'], [17, 13, 14.5, 'Wykład — Statystyka', 'st'], [17, 16, 17, 'Bieg 10 km', 'sp'], [17, 18.5, 20, 'Nauka do kolokwium', 'st'], [17, 21.5, 22, 'Czytanie', 'dm'], [18, 7, 7.5, 'Poranna rutyna', 'dm'], [18, 9, 11, 'Blog — wpisy', 'pr'], [18, 12, 13.5, 'Ekonomia — wykład', 'st'], [18, 15, 17, 'Klient — strona', 'pr'], [18, 18.5, 20, 'Siłownia — nogi', 'sp'], [19, 7, 7.75, 'Bieg regeneracyjny 4 km', 'sp'], [19, 10, 12, 'Wykład — Matematyka', 'st'], [19, 14, 16, 'Nauka hiszpańskiego', 'st'], [19, 19, 20, 'Sprzątanie', 'dm'], [20, 9, 12, 'Blog — wpisy', 'pr'], [20, 13, 15, 'Klient — strona', 'pr'], [20, 15.5, 16.25, 'Fryzjer', 'dm'], [20, 17, 18.5, 'Siłownia — klatka', 'sp'], [21, 9, 10.5, 'Długi bieg 14 km', 'sp'], [21, 12, 13, 'Zakupy', 'dm'], [21, 14, 16, 'Blog — zdjęcia', 'pr'], [22, 19, 19.5, 'Planowanie tygodnia', 'dm'], [22, 20, 21, 'Czytanie', 'dm'], [23, 8, 10, 'Matematyka — ćwiczenia', 'st'], [24, 7, 7.5, 'Poranna rutyna', 'dm'], [25, 12, 13.5, 'Ekonomia — wykład', 'st'], [26, 10, 12, 'Wykład — Matematyka', 'st']]
-      .filter((b) => dup || !(b[0] === it.d && b[1] === it.s));
-    // pierwszy dzień z wolną tą samą godziną
-    const from0 = dup ? Math.max(it.d + 1, past(TODAY, it.s) ? TODAY + 1 : TODAY) : near, free = [0, 1, 2, 3, 4, 5, 6].map((i) => from0 + i).find((d) => !B.some((b) => b[0] === d && b[1] < it.e && b[2] > it.s));
-    const S = Object.assign({ d: !dup && near === it.d ? it.d : free || from0, s: it.s }, P.clash ? { d: 18, s: 15.5 } : it.at || {}, this.state || {});
-    const wk = S.wk === undefined ? Math.floor((S.d - 16) / 7) : S.wk, mon = 16 + wk * 7, set = (o) => this.setState(o);
+      .filter((b) => P.full ? b[1] >= it.e || b[2] <= it.s : dup || !(b[0] === it.d && b[1] === it.s)).concat(P.full ? [16, 17, 18, 19, 20, 21, 22].map((d) => [d, it.s, it.e, it.t, 'st']) : []);
+    // pierwszy dzień z wolną tą samą godziną; kopia zostaje w tygodniu oryginału, a bez wolnego dnia niczego nie zaznacza
+    const home = Math.floor((Math.max(it.d, dup && it.d < TODAY ? TODAY : it.d) - 16) / 7), from0 = dup ? Math.max(it.d + 1, past(TODAY, it.s) ? TODAY + 1 : TODAY) : near;
+    const free = [0, 1, 2, 3, 4, 5, 6].map((i) => from0 + i).filter((d) => !dup || d <= 22 + home * 7).find((d) => !B.some((b) => b[0] === d && b[1] < it.e && b[2] > it.s));
+    const S = Object.assign({ d: !dup && near === it.d ? it.d : free || (dup ? null : from0), s: it.s }, P.clash ? { d: 18, s: 15.5 } : it.at || {}, this.state || {}), none = S.d === null;
+    const wk = S.wk === undefined ? (none ? home : Math.floor((S.d - 16) / 7)) : S.wk, mon = 16 + wk * 7, set = (o) => this.setState(o);
     const box = (s, e) => 'top:' + (s * RH + 1) + 'px;height:' + ((Math.min(24, e) - s) * RH - 2) + 'px';
     const hit = B.find((b) => b[0] === S.d && b[1] < S.s + len && b[2] > S.s);
     const fit = (h) => Math.max(0, Math.min(it.wo ? 23.75 : 24 - len, h));
     const at = (e) => { const r = e.currentTarget.getBoundingClientRect(); return fit(Math.floor((e.clientY - r.top) / RH * 2) / 2); };
-    const same = !dup && S.d === it.d && S.s === it.s, bad = past(S.d, S.s) || S.err;
-    const day = wd(S.d) + ' ' + num(S.d) + '.' + mm(S.d);
+    const same = !dup && S.d === it.d && S.s === it.s, bad = !none && past(S.d, S.s) || S.err;
+    const day = none ? '' : wd(S.d) + ' ' + num(S.d) + '.' + mm(S.d);
     const grab = (e) => {
       e.preventDefault(); const y0 = e.clientY, s0 = S.s, r = e.currentTarget.getBoundingClientRect(), off = (y0 - r.top) / RH; let mv = false;
       const go = (v) => { const c = [...document.querySelectorAll('[data-ps-day]')].find((n) => { const q = n.getBoundingClientRect(); return v.clientX >= q.left && v.clientX < q.right; }); if (!c || (!mv && Math.abs(v.clientY - y0) < 4 && Math.abs(v.clientX - e.clientX) < 4)) return; mv = true;
@@ -148,10 +149,10 @@ class Component extends DCLogic {
       sub: dup ? (it.wo ? 'Kopia trafi do planu bez wyników.' : 'Powstanie jednorazowa kopia z zadaniami do zrobienia.') : it.rec ? 'Przeniesiesz tylko ten dzień. Całą serię zmienisz w „Edytuj”.' : 'Kliknij wolne miejsce albo przeciągnij blok.',
       range: rng, noPrev: wk <= 0, prev: () => set({ wk: wk - 1 }), next: () => set({ wk: wk + 1 }), now: () => set({ wk: 0 }), close, key: (e) => { if (e.key === 'Escape') close(); },
       hours: Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0') + ':00'), cols, name: it.t, span: f(S.s) + '–' + f(S.s + len), origT: 'teraz ' + f(it.s), grab, aria: it.t + ', ' + day + ' ' + f(S.s) + '–' + f(S.s + len),
-      clashT: bad ? (S.err ? 'Wpisz godzinę, np. 18:30.' : 'Ten termin już minął.') : hit ? 'Masz już „' + hit[3] + '” (' + f(hit[1]) + '–' + f(hit[2]) + '). Możesz zapisać mimo to.' : '',
-      day, from: S.txt !== undefined ? S.txt : f(S.s), to: 'do ' + f(S.s + len),
-      type: (e) => { const v = e.target.value, m = /^(\d{1,2})[:.]?(\d{2})$/.exec(v.trim()), ok = m && +m[1] < 24 && +m[2] < 60; set(ok ? { txt: v, s: fit(+m[1] + m[2] / 60), err: false } : { txt: v, err: true }); },
-      off: !!bad || same, okT: same ? 'Przenieś' : (dup ? 'Duplikuj na ' : 'Przenieś na ') + day + ', ' + f(S.s),
+      clashT: bad ? (S.err ? 'Wpisz godzinę, np. 18:30.' : 'Ten termin już minął.') : hit ? 'Masz już „' + hit[3] + '” (' + f(hit[1]) + '–' + f(hit[2]) + '). Możesz zapisać mimo to.' : none ? 'Kliknij miejsce w kalendarzu albo wpisz godzinę.' : '', clashS: none && !bad ? 'color:#52525b' : '',
+      day, from: S.txt !== undefined ? S.txt : none ? '' : f(S.s), to: none ? '' : 'do ' + f(S.s + len),
+      type: (e) => { const v = e.target.value, m = /^(\d{1,2})[:.]?(\d{2})$/.exec(v.trim()), ok = m && +m[1] < 24 && +m[2] < 60; set(ok ? { txt: v, d: none ? [0, 1, 2, 3, 4, 5, 6].map((i) => mon + i).find((d) => !past(d, +m[1] + m[2] / 60)) : S.d, wk, s: fit(+m[1] + m[2] / 60), err: false } : { txt: v, err: true }); },
+      off: !!bad || same || none, okT: none ? 'Duplikuj' : same ? 'Przenieś' : (dup ? 'Duplikuj na ' : 'Przenieś na ') + day + ', ' + f(S.s),
       ok: () => P.onPick && P.onPick({ d: S.d, s: S.s, e: S.s + len, t: day + ', ' + f(S.s) })
     };
   }
