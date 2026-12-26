@@ -1,6 +1,6 @@
-// The desktop app adds this to its user agent (desktop/src/main.ts)
 import { APP_NAME } from "@/lib/brand";
 
+// The desktop app adds this to its user agent (desktop/src/main.ts)
 export function isDesktopApp(ua: string | null): boolean {
   return ua?.includes("RhytmDesktop/") ?? false;
 }

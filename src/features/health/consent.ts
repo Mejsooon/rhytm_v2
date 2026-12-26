@@ -1,8 +1,8 @@
+import { APP_NAME } from "@/lib/brand";
+
 // Consent to health data (profiles.health_consent). The database hides the data without it; the app hides the entry points.
 
 // Grows with every change of what the consent text promises
-import { APP_NAME } from "@/lib/brand";
-
 export const HEALTH_CONSENT_VERSION = 1;
 
 export const CONSENT_TEXT =
