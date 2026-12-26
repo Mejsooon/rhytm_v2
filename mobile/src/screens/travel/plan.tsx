@@ -37,7 +37,7 @@ export function PlanScreen() {
 const WAY = { walk: Footprints, car: Car, straight: MoveUpRight };
 
 function Plan({ trip: saved, asked }: { trip: TripSummary; asked: number | null }) {
-  const { data, live, openPoint, openLeg } = useTravel();
+  const { data, live, openPoint, openLeg, openStay } = useTravel();
   const router = useRouter();
   const trip = useRoutes(saved);
   const { timezone } = data;
@@ -49,9 +49,10 @@ function Plan({ trip: saved, asked }: { trip: TripSummary; asked: number | null 
   const scene = dayScene(trip, day);
   const shift = clockNote(trip.trip, timezone);
   const add = () => openPoint(trip, null, day);
-  const open = ({ point, bookingId }: PlanItem) => {
+  const open = ({ point, bookingId, stay }: PlanItem) => {
     if (point) openPoint(trip, point, day);
     else if (bookingId) router.push({ pathname: `${MODULE}/rezerwacja/[id]`, params: { id: bookingId } });
+    else if (stay) openStay(trip, stay.name);
   };
   return (
     <>
@@ -84,7 +85,7 @@ function Plan({ trip: saved, asked }: { trip: TripSummary; asked: number | null 
         </Card>
       ) : (
         <Card style={styles.list}>
-          {items.length > 1 && <View style={styles.thread} />}
+          {items.length > 1 && <View style={[styles.thread, !!items.at(-1)!.stay?.addressLabel && styles.shortThread]} />}
           {items.map((item) => (
             <View key={item.key}>
               {item.leg && (
@@ -114,6 +115,13 @@ function Plan({ trip: saved, asked }: { trip: TripSummary; asked: number | null 
                 </View>
                 {item.value !== "" && <Amount>{item.value}</Amount>}
               </Press>
+              {!!item.stay?.addressLabel && (
+                <Press accessibilityLabel={`${item.stay.addressLabel}: ${item.title}`} onPress={() => openStay(trip, item.stay!.name)} style={styles.address}>
+                  <Txt variant="secondary" color={colors.link} style={styles.strong}>
+                    {item.stay.addressLabel}
+                  </Txt>
+                </Press>
+              )}
             </View>
           ))}
           <View style={styles.add}>
@@ -131,18 +139,16 @@ function LegIcon({ item }: { item: PlanItem }) {
   return <Icon size={16} color={colors.secondary} />;
 }
 function Mark({ item, color }: { item: PlanItem; color: string }) {
-  const isBed = item.point?.atStay || item.point?.kind === "bed";
-  const background = !item.point ? "#2b437f" : isBed ? colors.text : color;
+  const isBed = item.stay !== null || item.point?.atStay || item.point?.kind === "bed";
+  const background = isBed ? colors.text : item.point ? color : "#2b437f";
   return (
     <View style={[styles.mark, { backgroundColor: background }]}>
-      {!item.point ? (
+      {isBed ? (
+        <BedDouble size={15} color="#ffffff" />
+      ) : !item.point ? (
         <Plane size={15} color="#ffffff" />
-      ) : isBed || item.number === null ? (
-        isBed ? (
-          <BedDouble size={15} color="#ffffff" />
-        ) : (
-          <View style={styles.blank} />
-        )
+      ) : item.number === null ? (
+        <View style={styles.blank} />
       ) : (
         <Txt color="#ffffff" maxFontSizeMultiplier={1.2} style={styles.markText}>
           {item.number}
@@ -169,6 +175,7 @@ const styles = StyleSheet.create({
   list: { borderRadius: 28, paddingTop: 6, overflow: "hidden" },
   // From the first mark to the last one
   thread: { position: "absolute", left: 87, top: 30, bottom: 90, width: 2, backgroundColor: "#e4e4e2" },
+  shortThread: { bottom: 130 },
   item: { minHeight: 56, flexDirection: "row", alignItems: "flex-start", gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
   time: { width: 46, fontFamily: fonts.semibold, fontSize: 16, lineHeight: 28, fontVariant: ["tabular-nums"] },
   mark: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", boxShadow: "0 0 0 3px #ffffff" },
@@ -176,6 +183,7 @@ const styles = StyleSheet.create({
   blank: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#ffffff" },
   text: { flex: 1, minWidth: 0, paddingTop: 3 },
   leg: { minHeight: 44, marginVertical: -6, flexDirection: "row", alignItems: "center", gap: 7, paddingLeft: 114, paddingRight: 16 },
+  address: { minHeight: 44, marginTop: -10, justifyContent: "center", paddingLeft: 114, paddingRight: 16 },
   legText: { flexShrink: 1, fontSize: 13, lineHeight: 18 },
   add: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: colors.card },
   shift: { paddingTop: 14 },

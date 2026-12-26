@@ -194,11 +194,11 @@ const Fold = ({ title, detail, color, isOpen, onToggle, children }: { title: str
   </>
 );
 
-type StayProps = { draft: Stay; trip: TripDraft; change: (next: Partial<Stay>) => void; onPlace: () => void; onSave: () => void; onRemove: () => void };
+type StayProps = { draft: Stay; trip: TripDraft; label: string; change: (next: Partial<Stay>) => void; onPlace: () => void; onSave: () => void; onRemove: () => void };
 export const stayParts = (props: StayProps): SheetParts => ({ title: "Nocleg", subtitle: props.trip.title.trim() || undefined, isTall: "fit", body: <StayForm {...props} /> });
-function StayForm({ draft: { title, address, at }, trip, change, onPlace, onSave, onRemove }: StayProps) {
+function StayForm({ draft: { title, address, at }, trip, label, change, onPlace, onSave, onRemove }: StayProps) {
   return (
-    <Form problem={title.trim() ? "" : "Wpisz nazwę noclegu"} label="Gotowe" onSave={onSave}>
+    <Form problem={title.trim() ? "" : "Wpisz nazwę noclegu"} label={label} onSave={onSave}>
       <Field isTitle label="Nazwa noclegu" placeholder="np. Casa Alfama" value={title} onChange={(text) => change({ title: text })} maxLength={120} returnKeyType="done" />
       <Field label="Adres" placeholder="Adres, np. ulica i dzielnica" value={address} onChange={(text) => change({ address: text })} maxLength={200} returnKeyType="done" />
       <CardList>

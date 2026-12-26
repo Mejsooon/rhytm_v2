@@ -18,7 +18,7 @@ import { useLatest } from "~/utils/use-latest";
 import { useNow } from "~/utils/use-now";
 
 import { bookingParts, deleteParts, payParts, refundParts } from "./booking-sheets";
-import { accountFor, amountText, bookingDraft, type BookingDraft, expenseDraft, type ExpenseDraft, type ItemDraft, newBooking, newExpense, newPoint, newTrip, type PlaceChoice, pointDraft, type PointDraft, type RefundDraft, type Stay, tripDraft, type TripDraft } from "./form-model";
+import { accountFor, amountText, bookingDraft, type BookingDraft, expenseDraft, type ExpenseDraft, type ItemDraft, newBooking, newExpense, newPoint, newTrip, type PlaceChoice, pointDraft, type PointDraft, readTrip, type RefundDraft, type Stay, tripDraft, type TripDraft } from "./form-model";
 import { expenseParts, itemParts, limitParts } from "./list-sheets";
 import { isFull, type Live, liveOf, MODULE } from "./model";
 import { legParts, placeParts, pointParts } from "./plan-sheets";
@@ -31,11 +31,12 @@ type DeleteDraft = { tripId: string; bookingId: string | null; keep: boolean };
 type NewSheet =
   | { name: "trip"; draft: TripDraft }
   // `entry`: the form it was opened from, which comes back
-  | { name: "stay"; draft: Stay; entry: TripDraft }
+  // `isAlone`: opened from the plan of days, so it is saved at once
+  | { name: "stay"; draft: Stay; entry: TripDraft; isAlone?: boolean }
   | { name: "booking"; draft: BookingDraft }
   | { name: "point"; draft: PointDraft }
   | { name: "place"; entry: PointDraft }
-  | { name: "stayPlace"; entry: { stay: Stay; trip: TripDraft } }
+  | { name: "stayPlace"; entry: { stay: Stay; trip: TripDraft; isAlone?: boolean } }
   | { name: "leg"; tripId: string; pointId: string; leg: RouteLeg }
   | { name: "pay"; draft: PayDraft }
   | { name: "refund"; draft: RefundDraft }
@@ -58,6 +59,8 @@ type Value = {
   addRoutes: (routes: Routes) => void;
   // null: a new one
   openTrip: (trip: TripSummary | null) => void;
+  // `name`: of its booking, when the trip has no stay yet
+  openStay: (trip: TripSummary, name: string) => void;
   openBooking: (trip: TripSummary, booking: TripBooking | null, kind?: BookingKind) => void;
   openPoint: (trip: TripSummary, point: TripPoint | null, day: number) => void;
   openLeg: (trip: TripSummary, leg: RouteLeg) => void;
@@ -165,6 +168,11 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: PhoneTravel;
     routes,
     addRoutes,
     openTrip: (trip) => (trip ? fresh(trip, (current) => show({ name: "trip", draft: tripDraft(current) })) : show(isFull(data) ? { name: "limit" } : { name: "trip", draft: newTrip(data) })),
+    openStay: (trip, name) =>
+      fresh(trip, (current) => {
+        const entry = tripDraft(current);
+        show({ name: "stay", draft: { ...entry.stay, title: entry.stay.title || name }, entry, isAlone: true });
+      }),
     openBooking: (trip, booking, kind) =>
       fresh(trip, (current, all) => {
         const own = booking && current.bookings.find(({ id }) => id === booking.id);
@@ -231,13 +239,18 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: PhoneTravel;
         });
       }
       case "stay": {
-        const { draft, entry } = current;
-        const done = (stay: Stay) => swap(id, { name: "trip", draft: { ...entry, stay } });
-        return stayParts({ draft, trip: entry, change: changer("stay"), onPlace: () => swap(id, { name: "stayPlace", entry: { stay: draft, trip: entry } }), onSave: () => done(draft), onRemove: () => done({ title: "", address: "", at: null }) });
+        const { draft, entry, isAlone } = current;
+        const done = (stay: Stay) => {
+          const next = { ...entry, stay };
+          const { problem, edited } = readTrip(next, data);
+          if (isAlone && next.edit && !problem) actions.editTrip(`trip:${id}`, next.edit.trip.id, edited, closing);
+          else swap(id, { name: "trip", draft: next });
+        };
+        return stayParts({ draft, trip: entry, label: isAlone ? "Zapisz nocleg" : "Gotowe", change: changer("stay"), onPlace: () => swap(id, { name: "stayPlace", entry: { stay: draft, trip: entry, isAlone } }), onSave: () => done(draft), onRemove: () => done({ title: "", address: "", at: null }) });
       }
       case "stayPlace": {
-        const { stay, trip } = current.entry;
-        const done = (next: Stay) => swap(id, { name: "stay", draft: next, entry: trip });
+        const { stay, trip, isAlone } = current.entry;
+        const done = (next: Stay) => swap(id, { name: "stay", draft: next, entry: trip, isAlone });
         return placeParts({
           trip: trip.edit ?? undefined,
           near: stay.at ?? trip.city ?? null,

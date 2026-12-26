@@ -25,6 +25,8 @@ import {
   rangeLong,
   rangeText,
   type RouteLeg,
+  type StayRow,
+  stayRows,
   timeText,
   type Trip,
   TRAVEL_NAME,
@@ -39,6 +41,7 @@ import {
   todayTrip,
   tzShift,
   unpaid,
+  withStays,
 } from "@/features/travel/model";
 import { PACK_GROUPS, type PackGroup, type Template, TEMPLATES } from "@/features/travel/packing";
 
@@ -287,7 +290,27 @@ export type PlanItem = {
   leg: { route: RouteLeg; text: string; isFromStay: boolean } | null;
   point: TripPoint | null;
   bookingId: string | null;
+  // Checking in to a stay or out of it; `addressLabel`: "" when it is on the map
+  stay: { name: string; addressLabel: string } | null;
 };
+function stayItem({ key, out, name, startMin, booking, isMain }: StayRow, { trip }: TripSummary, { clock }: PhoneTravel): PlanItem {
+  const address = isMain ? trip.stayAddress : plain(booking?.details ?? "");
+  const isMissing = isMain && trip.stayAt === null;
+  const isInCalendar = trip.inCalendar && booking !== null && booking.inCalendar && startMin !== null;
+  return {
+    key,
+    time: startMin === null ? "" : timeText(startMin, clock),
+    title: `${out ? "Wymeldowanie" : "Zameldowanie"}: ${plain(name)}`,
+    detail: joined(address, isMissing && (address ? "nie ma na mapie" : "bez adresu"), isInCalendar && "w\u00a0Kalendarzu"),
+    value: "",
+    number: null,
+    isNow: false,
+    leg: null,
+    point: null,
+    bookingId: booking?.id ?? null,
+    stay: { name: plain(name), addressLabel: isMissing ? (address ? "Popraw adres" : "Dodaj adres") : "" },
+  };
+}
 export function dayPlan(trip: TripSummary, day: number, data: PhoneTravel, live: Live | null) {
   const date = addDays(trip.trip.start, day - 1);
   const rows = dayPoints(trip, day, data.timezone);
@@ -299,7 +322,9 @@ export function dayPlan(trip: TripSummary, day: number, data: PhoneTravel, live:
   return {
     title: `Dzień ${day}`,
     note: rows.length ? joined(planCount(points.length, rows.length - points.length), cost > 0 && `ok. ${tripMoney(cost, data.currency)}`, km > 0.2 && `ok. ${kmText(km)}`) : shortDay(date, ""),
-    items: rows.map(({ key, title, startMin, point, flight }): PlanItem => {
+    items: withStays(rows, stayRows(trip, day)).map((row): PlanItem => {
+      if ("out" in row) return stayItem(row, trip, data);
+      const { key, title, startMin, point, flight } = row;
       const route = point && legs.find(({ pointId }) => pointId === point.id);
       const place = point && (point.atStay ? trip.trip.stay : point.place);
       return {
@@ -315,6 +340,7 @@ export function dayPlan(trip: TripSummary, day: number, data: PhoneTravel, live:
         leg: route ? { route, text: roadText(route), isFromStay: route === legs[0] && day > 1 && trip.trip.stayAt !== null } : null,
         point,
         bookingId: flight?.bookingId ?? null,
+        stay: null,
       };
     }),
   };
