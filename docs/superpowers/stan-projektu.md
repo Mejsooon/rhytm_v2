@@ -16,6 +16,7 @@ Ostatnia aktualizacja: 2026-12-24 (telefon: zmiany w kalendarzu). Skrócony 23.1
 
 - `docs/strona-asystent-plany` (PR 144): dzienniki strony, filmów i rolek z innych rozmów. Nie zamykać ani nie usuwać, bo tych wpisów nie ma w `main`. Scalenie wymaga połączenia dzienników z 19 i 21–23.12.
 - `docs/makiety-dzis-2212`: makiety telefonu i ich dziennik, osobna rozmowa.
+- **Angielski jako drugi język** (decyzja Mejsona z 26.12, przed płatnościami): projekt w `specs/2026-12-26-jezyk-angielski-design.md` czeka na zatwierdzenie. Kodu jeszcze nie ma.
 
 ## Dalej
 
