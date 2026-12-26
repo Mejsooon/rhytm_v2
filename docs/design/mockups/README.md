@@ -40,4 +40,4 @@ Tego samego dnia „Zapytaj” i nowy pasek boczny trafiły do pozostałych modu
 
 24.12 limit planu Free: wspólne okno `CMLimit` (komponent, te same teksty co `src/features/plan/limits.ts`) i plansze `CMModulesLimit`, `CMProjectsLimit`, `CMTravelLimit`.
 
-26.12 nowa marka: nazwa „Humaday”, okrągłe logo oraz krajobraz i asystent z linii zamiast pikseli (59 plansz) i nowa plansza maila `CMMailConfirm`. Na planszach jest docelowy adres `kontakt@humaday.com`; aplikacja i maile mają `kontakt@rhytm.pl`, dopóki nowa skrzynka nie działa.
+26.12 nowa marka: nazwa „Humaday”, okrągłe logo oraz krajobraz i asystent z linii zamiast pikseli (59 plansz) i nowa plansza maila `CMMailConfirm`.

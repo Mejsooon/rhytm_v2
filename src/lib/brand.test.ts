@@ -45,8 +45,6 @@ const ALLOWED = [
   "@rhytm/rhytm",
   // The title the database writes; currentTitle() replaces it
   'title === "rhytm"',
-  // The mailbox that works today
-  "kontakt@rhytm.pl",
   // Words that make a master password weak
   "humaday rhytm rytm",
   // The mark of our changes in the shadcn components

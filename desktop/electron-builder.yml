@@ -9,7 +9,7 @@ files:
 publish:
   provider: github
   owner: Mejsooon
-  repo: rhytm_v2
+  repo: humaday
 electronLanguages: [pl, en-US]
 # Not signed yet: Windows may warn about an unknown publisher (decision of 2026-12-23, checked again before the beta)
 win:

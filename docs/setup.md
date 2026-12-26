@@ -1,7 +1,7 @@
 # Instrukcja uruchomienia Humaday (krok po kroku)
 
 Ta instrukcja jest dla Ciebie, Mejson. Każdy krok mówi, gdzie kliknąć, co skopiować i gdzie to wkleić.
-Zamień `<projekt>` na nazwę projektu w Vercel (np. `rhytm`), czyli adres `https://<projekt>.vercel.app`.
+Zamień `<projekt>` na nazwę projektu w Vercel (np. `rhytm-v2`), czyli adres `https://<projekt>.vercel.app`.
 
 Region serwera: `vercel.json` ustawia funkcje Vercela na Frankfurt (`fra1`), obok bazy Supabase (`eu-central-1`). Gdyby baza kiedyś zmieniła region, zmień też ten wpis, inaczej każde zapytanie do bazy poleci na drugi koniec świata.
 
@@ -37,7 +37,7 @@ Logowanie przez Google nie działa lokalnie, dopóki nie zrobisz kroku 3 (to nor
 ## 2. Supabase (baza i konta użytkowników)
 
 1. Wejdź na https://supabase.com/dashboard i zaloguj się.
-2. Kliknij **New project**. Wybierz organizację, wpisz nazwę `rhytm`, wymyśl **Database password** (zapisz go w menedżerze haseł, nie w czacie).
+2. Kliknij **New project**. Wybierz organizację, wpisz nazwę `Humaday`, wymyśl **Database password** (zapisz go w menedżerze haseł, nie w czacie).
 3. W polu **Region** wybierz **Frankfurt (eu-central-1)**. Kliknij **Create new project** i poczekaj, aż projekt się utworzy.
 4. Skopiuj dwie wartości (zapisz je w notatniku, wkleisz je w kroku 6):
    - **Project URL**: Project Settings (ikona zębatki, lewy dolny róg) → **Data API** (albo **API**) → pole _Project URL_,
@@ -75,13 +75,13 @@ Logowanie przez Google nie działa lokalnie, dopóki nie zrobisz kroku 3 (to nor
 ## 3. Logowanie przez Google
 
 1. Wejdź na https://console.cloud.google.com i zaloguj się kontem Google.
-2. U góry kliknij listę projektów → **New project** → nazwa `rhytm` → **Create**. Upewnij się, że ten projekt jest wybrany.
+2. U góry kliknij listę projektów → **New project** → nazwa `Humaday` → **Create**. Upewnij się, że ten projekt jest wybrany.
 3. Lewe menu (trzy kreski) → **APIs & Services** → **OAuth consent screen** (czasem **Google Auth Platform**) → **Get started**:
    - _App name_: `Humaday`, _User support email_: Twój e-mail,
    - _Audience_: **External**,
    - _Contact information_: Twój e-mail → zgódź się na zasady → **Create**.
 4. **APIs & Services** → **Credentials** → **Create credentials** → **OAuth client ID**:
-   - _Application type_: **Web application**, nazwa `rhytm web`,
+   - _Application type_: **Web application**, nazwa `Humaday web`,
    - **Authorized redirect URIs** → **Add URI**: wklej adres callback z Supabase. Znajdziesz go tak: Supabase → **Authentication** → **Sign In / Providers** → **Google** → pole **Callback URL (for OAuth)**, przycisk kopiowania. Wygląda jak `https://<id-projektu>.supabase.co/auth/v1/callback`,
    - **Create**.
 5. Pojawi się okno z **Client ID** i **Client secret**. Skopiuj oba.
@@ -95,7 +95,7 @@ Logowanie przez Google nie działa lokalnie, dopóki nie zrobisz kroku 3 (to nor
 1. Wejdź na https://dash.cloudflare.com (załóż darmowe konto, jeśli nie masz).
 2. Lewe menu → **Turnstile** → **Add widget** (albo **Add site**).
 3. Wypełnij:
-   - _Widget name_: `rhytm`,
+   - _Widget name_: `Humaday`,
    - **Hostname**: dodaj `<projekt>.vercel.app` oraz `localhost` (każdy osobno). `localhost` jest potrzebny tylko, gdy lokalna aplikacja używa produkcyjnych kluczy Turnstile; jeśli lokalnie pracujesz wyłącznie z kluczami testowymi z `.env.example`, możesz go usunąć,
    - **Widget Mode**: **Managed**.
 4. Kliknij **Create**.
@@ -109,10 +109,10 @@ Logowanie przez Google nie działa lokalnie, dopóki nie zrobisz kroku 3 (to nor
 Wbudowana poczta Supabase ma bardzo niski limit wysyłki, dlatego podłączamy Resend.
 
 1. Wejdź na https://resend.com i załóż konto.
-2. Lewe menu **API Keys** → **Create API Key** → nazwa `rhytm`, uprawnienie **Sending access** → **Add**. Skopiuj klucz `re_...` od razu (pokaże się tylko raz).
-3. Na start nie masz własnej domeny, więc wysyłamy z adresu `onboarding@resend.dev`. **Ograniczenie: z tego adresu Resend wysyła tylko na adres e-mail, na który zarejestrowałeś konto Resend.** Maile do innych osób (np. Patrycji albo testowych kont) nie dojdą, dopóki nie zweryfikujesz własnej domeny w Resend → **Domains** → **Add Domain** (trzeba dodać rekordy DNS u rejestratora domeny). Do testów na sobie to wystarcza.
+2. Lewe menu **API Keys** → **Create API Key** → nazwa `Humaday`, uprawnienie **Sending access** → **Add**. Skopiuj klucz `re_...` od razu (pokaże się tylko raz).
+3. Domena `humaday.com` jest zweryfikowana w Resend → **Domains**, więc maile dochodzą do wszystkich. Przy nowej domenie: **Add Domain** i rekordy DNS u rejestratora (`humaday.com` ma je w Cloudflare).
 4. W Supabase: **Authentication** → **Emails** → zakładka **SMTP Settings** → włącz **Enable custom SMTP** i wpisz:
-   - _Sender email_: `onboarding@resend.dev`
+   - _Sender email_: `konto@humaday.com`
    - _Sender name_: `Humaday`
    - _Host_: `smtp.resend.com`
    - _Port number_: `465`
@@ -125,7 +125,7 @@ Wbudowana poczta Supabase ma bardzo niski limit wysyłki, dlatego podłączamy R
 ## 6. Vercel (publikacja aplikacji)
 
 1. Wejdź na https://vercel.com i zaloguj się przez GitHub.
-2. **Add New...** → **Project** → na liście repozytoriów znajdź `Mejsooon/rhytm_v2` → **Import**. (Jeśli go nie widać: **Adjust GitHub App Permissions** i daj Vercelowi dostęp do tego repozytorium.)
+2. **Add New...** → **Project** → na liście repozytoriów znajdź `Mejsooon/humaday` → **Import**. (Jeśli go nie widać: **Adjust GitHub App Permissions** i daj Vercelowi dostęp do tego repozytorium.)
 3. _Framework Preset_: Next.js (wykryje się sam). Nie zmieniaj komend budowania.
 4. Rozwiń **Environment Variables** i dodaj po jednej zmiennej (Name, Value, **Add**):
 
@@ -231,7 +231,7 @@ Plik `.env.local` jest ignorowany przez git i nie trafia do repozytorium. Nie zm
 Otwórz `https://<projekt>.vercel.app` w oknie incognito.
 
 - [ ] Strona główna przenosi Cię na **/logowanie** (ekran „Zaloguj się do Humaday”).
-- [ ] **Rejestracja**: /rejestracja → imię, e-mail (ten, na który masz konto Resend, patrz krok 5), hasło min. 10 znaków z literami i cyframi, zgoda na regulamin → „Utwórz konto” → ekran **„Sprawdź skrzynkę”**.
+- [ ] **Rejestracja**: /rejestracja → imię, e-mail, hasło min. 10 znaków z literami i cyframi, zgoda na regulamin → „Utwórz konto” → ekran **„Sprawdź skrzynkę”**.
 - [ ] W skrzynce jest mail „Potwierdź swój adres e-mail w Humaday”. Przycisk w mailu prowadzi na **„E-mail potwierdzony”**, a „Dalej” na tymczasowy ekran onboardingu, potem na **/dzis** z sidebarem (komputer) albo dolnym paskiem (telefon).
 - [ ] **Wylogowanie**: u dołu sidebara kliknij swoje imię → „Wyloguj się” → wracasz na /logowanie.
 - [ ] **Google**: na /logowanie „Zaloguj się przez Google” → wybór konta (musi być na liście Test users, krok 3.7) → lądujesz w aplikacji.

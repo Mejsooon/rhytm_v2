@@ -90,7 +90,7 @@ export function useFeedback(error?: { code: string; screen: string }) {
   const left = FEEDBACK_MAX - text.length;
   const attached = "model telefonu, wersję systemu i wersję aplikacji.";
   const sheet = (
-    <Sheet open={isOpen} onClose={() => setOpen(false)} title={isSent ? "" : kind === "bug" ? "Zgłoś błąd" : "Wyślij opinię"} subtitle={isSent ? undefined : "Odpowiadamy z kontakt@rhytm.pl."} isTall={!isSent}>
+    <Sheet open={isOpen} onClose={() => setOpen(false)} title={isSent ? "" : kind === "bug" ? "Zgłoś błąd" : "Wyślij opinię"} subtitle={isSent ? undefined : "Odpowiadamy z kontakt@humaday.com."} isTall={!isSent}>
       {isSent ? (
         <>
           <View style={styles.sent}>
