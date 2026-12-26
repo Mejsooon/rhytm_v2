@@ -84,9 +84,9 @@ test.describe("sport (web)", () => {
     expect(missed).toMatchObject({ start_local: `${today}T00:00:00`, skip_reason: "no_time", completed: false, draft: false });
     expect(missed.skipped_at).not.toBeNull();
 
-    // "Przenieś na inny dzień" suggests the nearest free day, which is tomorrow
+    // "Przenieś" proposes the nearest day with the same hour free, which is tomorrow
     await tile.click();
-    await page.getByRole("dialog", { name: "Trening siłowy", exact: true }).getByRole("button", { name: "Przenieś na inny dzień" }).click();
+    await page.getByRole("dialog", { name: "Trening siłowy", exact: true }).getByRole("button", { name: "Przenieś", exact: true }).click();
     const moveDialog = page.getByRole("dialog", { name: /^Przenieś „Trening siłowy”/ });
     await moveDialog.getByRole("button", { name: /^Przenieś na / }).click();
     await expect(moveDialog).toBeHidden();
@@ -188,7 +188,7 @@ test.describe("sport (web)", () => {
       new RegExp(`^/sport\\?miesiac=${today.slice(0, 7)}&wybrany=s:`),
     );
     await preview.click();
-    await page.getByRole("dialog", { name: "Trening Spokojny" }).getByRole("link", { name: "Przejdź do treningu" }).click();
+    await page.getByRole("dialog", { name: "Trening Spokojny" }).getByRole("link", { name: "Otwórz trening" }).click();
     await expect(page).toHaveURL(/\/sport\?miesiac=/);
     await expect(page.getByRole("dialog", { name: "Spokojny", exact: true })).toBeVisible();
   });

@@ -101,14 +101,14 @@ export function SlotDialog({
   });
   const shown = preview && !isPast(preview, now) ? preview : slot;
 
-  // The first view: the chosen time with a few hours before it
+  // The first view: the chosen time with a few hours before it. In a ref, because the dialog mounts after the effects.
   const scrolled = useRef(false);
-  const startMin = slot?.startMin;
-  useEffect(() => {
-    if (startMin === undefined || scrolled.current || !scroller.current) return;
+  function attachScroller(el: HTMLDivElement | null) {
+    scroller.current = el;
+    if (!el || !slot || scrolled.current) return;
     scrolled.current = true;
-    scroller.current.scrollTop = (Math.min(480, Math.max(0, startMin - 300)) / 60) * HOUR - 6;
-  }, [startMin]);
+    el.scrollTop = (Math.min(480, Math.max(0, slot.startMin - 300)) / 60) * HOUR - 6;
+  }
 
   const pointAt = (e: MouseEvent<HTMLElement>, date: IsoDate): Slot => {
     const min = Math.floor((((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR) * 60) / 30) * 30;
@@ -118,8 +118,10 @@ export function SlotDialog({
   const block = useRef<HTMLButtonElement>(null);
   const byKey = useRef(false);
   useEffect(() => {
-    if (byKey.current) block.current?.focus();
+    if (byKey.current) block.current?.focus({ preventScroll: true });
     byKey.current = false;
+    // A typed time may lie outside the visible hours
+    if (picked) block.current?.scrollIntoView?.({ block: "nearest" });
   }, [picked]);
   function moveByKey(e: KeyboardEvent) {
     const step = { ArrowUp: [0, -15], ArrowDown: [0, 15], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
@@ -137,16 +139,16 @@ export function SlotDialog({
   const typedMin = typed === null ? null : parseSlotTime(typed);
   const typedError =
     typed === null ? "" : typedMin === null ? "Wpisz godzinę, np. 18:30." : typedMin > latestStart(item) ? "Blok nie może przechodzić przez północ." : "";
+  const isSame = !duplicate && slot?.date === item.date && slot.startMin === item.startMin;
   const clash = slot && findClash(busy, slot.date, slot.startMin, item.durationMin);
   const blocked = typedError || (slot && isPast(slot, now) ? "Ten termin już minął." : "");
   const message =
     blocked ||
-    (clash
+    (clash && !isSame
       ? `Masz już „${clash.title}” (${clockText(clash.startMin, clock)}–${clockText(clash.endMin, clock)}). Możesz zapisać mimo to.`
       : known === null || (known === undefined && loaded[shownWeek] === null)
         ? "Nie udało się wczytać zajętych terminów."
         : "");
-  const isSame = !duplicate && slot?.date === item.date && slot.startMin === item.startMin;
   const span = (s: Slot) => `${clockText(s.startMin, clock)}–${clockText(s.startMin + item.durationMin, clock)}`;
 
   async function save() {
@@ -202,7 +204,7 @@ export function SlotDialog({
           </div>
         </div>
 
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-scroll border-y border-black/[.07]">
+        <div ref={attachScroller} className="min-h-0 flex-1 overflow-y-scroll border-y border-black/[.07]">
           <div className={cn(COLUMNS, "sticky top-0 z-[6] bg-white")}>
             <div className="border-b border-black/[.07]" />
             {days.map((d) => (
@@ -290,7 +292,10 @@ export function SlotDialog({
                       onPointerDown={(e) => startDrag(e, "move", { occurrence: dragged })}
                       onKeyDown={moveByKey}
                       style={box(shown.startMin, shown.startMin + item.durationMin)}
-                      className="absolute inset-x-[3px] z-[4] flex cursor-grab flex-col items-stretch justify-start overflow-hidden rounded-md bg-[#18181b] px-2 py-[5px] text-left text-white shadow-[0_0_0_2px_#fff,0_6px_16px_rgba(16,24,40,.28)] outline-none focus-visible:shadow-focus active:cursor-grabbing"
+                      className={cn(
+                        "absolute inset-x-[3px] z-[4] flex scroll-mt-[54px] scroll-mb-2 cursor-grab flex-col items-stretch justify-start overflow-hidden rounded-md bg-[#18181b] px-2 py-[5px] text-left text-white shadow-[0_0_0_2px_#fff,0_6px_16px_rgba(16,24,40,.28)] outline-none focus-visible:shadow-focus active:cursor-grabbing",
+                        item.durationMin < 36 && "flex-row items-center justify-between gap-1.5 py-0",
+                      )}
                     >
                       <b className="block truncate text-xs leading-4 font-semibold">{item.title}</b>
                       <small className="block font-mono text-[11px] leading-[15px] whitespace-nowrap">{span(shown)}</small>
@@ -303,7 +308,7 @@ export function SlotDialog({
         </div>
 
         <div className="flex items-center gap-2.5 py-3.5 pr-5 pl-6 text-sm">
-          <span className="min-w-[92px] font-medium">{slot && shortDay(slot.date)}</span>
+          <span className="min-w-[92px] font-medium">{shown && shortDay(shown.date)}</span>
           <label className="flex items-center gap-2 text-[#52525b]">
             od
             <input
@@ -311,12 +316,12 @@ export function SlotDialog({
               aria-label="Godzina startu"
               aria-invalid={typedError !== ""}
               disabled={!slot}
-              value={typed ?? (slot ? hhmm(slot.startMin) : "")}
+              value={(preview ? null : typed) ?? (shown ? hhmm(shown.startMin) : "")}
               onChange={(e) => type(e.target.value)}
               className="h-9 w-[76px] rounded-md border border-black/10 bg-white px-2.5 font-mono text-sm text-[#18181b] outline-none focus-visible:shadow-focus"
             />
           </label>
-          <span className="font-mono text-[13px] text-[#52525b] tabular-nums">{slot && `do ${clockText(slot.startMin + item.durationMin, clock)}`}</span>
+          <span className="font-mono text-[13px] text-[#52525b] tabular-nums">{shown && `do ${clockText(shown.startMin + item.durationMin, clock)}`}</span>
           <span role="status" className="min-w-0 flex-1 pl-3.5 text-[13px] leading-[18px] text-[#8a4b08]">
             {message}
           </span>
@@ -324,7 +329,7 @@ export function SlotDialog({
             Anuluj
           </Button>
           <Button type="button" disabled={submitting || !slot || blocked !== "" || isSame} onClick={() => void save()}>
-            {slot && !isSame ? `${verb} na ${slotText(slot, clock)}` : verb}
+            {shown && (preview || !isSame) ? `${verb} na ${slotText(shown, clock)}` : verb}
           </Button>
         </div>
       </DialogContent>

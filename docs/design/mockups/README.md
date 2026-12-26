@@ -12,7 +12,7 @@
 ## Ekrany według sekcji kanwy
 
 - **Dziś** (27): `CMTodayFlow`, `CMEmptyToday`, `CMTodayEnded`, `CMDaySummary`, `CMMoveBlock`, `CMTodayFree`, `CMTodayTemplate`, `CMTodayPole`, `CMTodayTripSoon`, `CMTodayTripFly`, `CMTodayTrip`, `CMNotifications`, `CMNotificationsEmpty`, `CMHelp`, `CMQuickAdd`, `CMCommandK`, `CMFeedback`, `CMServerError`, `CMPanelNotif`, `CMPanelHelp`, `CMPanelQuick`, `CMPanelCmd`, `CMTodayNoHealth`, `CMQuickAddNoHealth`, `CMCommandKNoHealth`, `CMTodayAdd`, `CMTodayAddNoHealth`
-- **Kalendarz** (13): `CMCalendar`, `CMCalendarDay`, `CMCalendarMonth`, `CMBlockDialog`, `CMBlockProject`, `CMBlockTasks`, `CMScopeDialog`, `CMCategoryDialog`, `CMCalendarRenewal`, `CMCalendarTrip`, `CMDeleteBlockDialog`, `CMCalendarEntry`, `CMCalendarEntryNoHealth`
+- **Kalendarz** (19): `CMCalendar`, `CMCalendarDay`, `CMCalendarMonth`, `CMBlockDialog`, `CMBlockProject`, `CMBlockTasks`, `CMScopeDialog`, `CMCategoryDialog`, `CMCalendarRenewal`, `CMCalendarTrip`, `CMDeleteBlockDialog`, `CMCalendarEntry`, `CMCalendarEntryNoHealth`, `CMCalendarBlock`, `CMCalendarWorkout`, `CMSlotMove`, `CMSlotDuplicate`, `CMSlotClash`, `CMPickSlot`
 - **Sport** (27): `CMSport`, `CMSportClosed`, `CMSportCalendar`, `CMRunDialog`, `CMRunWhen`, `CMRunHow`, `CMGymLog`, `CMExerciseDetail`, `CMWorkoutTemplates`, `CMActivityDialog`, `CMActivityWhen`, `CMActivityHow`, `CMGymSummary`, `CMGymDuplicate`, `CMSportEmpty`, `CMGymPlan`, `CMGymPlanWhat`, `CMGymPlanRun`, `CMGymPlanWhen`, `CMGymPlanEdit`, `CMSportPole`, `CMRunResult`, `CMRunResultHow`, `CMRunResultEarly`, `CMRunStats`, `CMExercises`, `CMExerciseNew`
 - **Nawyki i sen** (9): `CMHabits`, `CMHabitsClosed`, `CMHabitDetail`, `CMHabitDialog`, `CMHabitReading`, `CMSleepDialog`, `CMHabitsEmpty`, `CMHabitsArchive`, `CMHabitsEmptyNoHealth`
 - **Pieniądze** (11): `CMMoney`, `CMMoneySubs`, `CMMoneyAdd`, `CMMoneySubsAdd`, `CMMoneySubsImport`, `CMMoneySubsCards`, `CMMoneyAccount`, `CMMoneyTransfer`, `CMMoneyCategory`, `CMMoneyImport`, `CMMoneyPrev`
@@ -41,3 +41,5 @@ Tego samego dnia „Zapytaj” i nowy pasek boczny trafiły do pozostałych modu
 24.12 limit planu Free: wspólne okno `CMLimit` (komponent, te same teksty co `src/features/plan/limits.ts`) i plansze `CMModulesLimit`, `CMProjectsLimit`, `CMTravelLimit`.
 
 26.12 nowa marka: nazwa „Humaday”, okrągłe logo oraz krajobraz i asystent z linii zamiast pikseli (59 plansz) i nowa plansza maila `CMMailConfirm`.
+
+26.12 wspólne okno „Wybierz termin” (`CMPickSlot`) do przenoszenia i duplikowania w Kalendarzu, Sporcie i na Dziś, z planszami `CMCalendarBlock`, `CMCalendarWorkout`, `CMSlotMove`, `CMSlotDuplicate`, `CMSlotClash`; zmienione `CMSport`, `CMGymSummary` i `CMTodayFlow`.

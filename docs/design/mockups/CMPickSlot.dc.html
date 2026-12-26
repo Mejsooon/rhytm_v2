@@ -108,7 +108,7 @@ class Component extends DCLogic {
   keep() { const el = document.querySelector('[data-ps-scroll]'); if (!el || el === this.el) return; this.el = el; el.scrollTop = this.sc; el.addEventListener('scroll', () => { this.sc = el.scrollTop; }); }
   it() { return this.props.item || { t: 'Siłownia — nogi', d: 18, s: 18.5, e: 20, wo: true }; }
   renderVals() {
-    const P = this.props, dup = P.mode === 'dup', it = this.it(), len = it.e - it.s, RH = 44, TODAY = 17, NOW = 16 + 1 / 3;
+    const P = this.props, dup = P.mode === 'dup', it = this.it(), len = it.e - it.s, RH = 44, TODAY = 17, NOW = it.now || 16 + 1 / 3;
     // dni liczone od 1 listopada 2026; dalej niż 30 to grudzień
     const W = ['pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.', 'niedz.'], num = (d) => d > 30 ? d - 30 : d, mm = (d) => d > 30 ? 12 : 11, wd = (d) => W[(d - 16 + 70) % 7];
     const f = (h) => { const m = Math.round(h * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
@@ -119,7 +119,7 @@ class Component extends DCLogic {
       .filter((b) => dup || !(b[0] === it.d && b[1] === it.s));
     // pierwszy dzień z wolną tą samą godziną
     const from0 = dup ? Math.max(it.d + 1, past(TODAY, it.s) ? TODAY + 1 : TODAY) : near, free = [0, 1, 2, 3, 4, 5, 6].map((i) => from0 + i).find((d) => !B.some((b) => b[0] === d && b[1] < it.e && b[2] > it.s));
-    const S = Object.assign({ d: !dup && near === it.d ? it.d : free || from0, s: it.s }, P.clash ? { d: 18, s: 15.5 } : {}, this.state || {});
+    const S = Object.assign({ d: !dup && near === it.d ? it.d : free || from0, s: it.s }, P.clash ? { d: 18, s: 15.5 } : it.at || {}, this.state || {});
     const wk = S.wk === undefined ? Math.floor((S.d - 16) / 7) : S.wk, mon = 16 + wk * 7, set = (o) => this.setState(o);
     const box = (s, e) => 'top:' + (s * RH + 1) + 'px;height:' + ((Math.min(24, e) - s) * RH - 2) + 'px';
     const hit = B.find((b) => b[0] === S.d && b[1] < S.s + len && b[2] > S.s);

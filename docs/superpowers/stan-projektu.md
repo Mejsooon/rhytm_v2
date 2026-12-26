@@ -15,6 +15,7 @@ Ostatnia aktualizacja: 2026-12-26 (nowa marka w webie). Skrócony 23.12: pełna 
 
 ## W toku
 
+- `feat/pick-slot`: wspólne okno „Wybierz termin” do przenoszenia i duplikowania (Kalendarz, Sport, Dziś), bez migracji. Kod, makiety i kanwa gotowe, czeka na „scal do main”.
 - `docs/strona-asystent-plany` (PR 144): dzienniki strony, filmów i rolek z innych rozmów. Nie zamykać ani nie usuwać, bo tych wpisów nie ma w `main`. Scalenie wymaga połączenia dzienników z 19 i 21–23.12.
 - `docs/makiety-dzis-2212`: makiety telefonu i ich dziennik, osobna rozmowa.
 

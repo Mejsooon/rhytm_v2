@@ -876,7 +876,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <button type="button" role="radio" class="opt" aria-checked="{{NB.pM}}" onClick="{{NB.chM}}"><span class="rd" aria-hidden="true"></span><span><b>Przenieś na inny termin</b><span class="sub">Podpowiadamy wolne miejsca w kalendarzu albo wybierzesz własny termin.</span></span></button>
         </div>
         <sc-if value="{{NB.lv}}" hint-placeholder-val="{{false}}"><span class="lbl" style="margin-top: 8px">Powód (opcjonalnie)</span><div class="chips"><sc-for list="{{NB.reasons}}" as="o" hint-placeholder-count="4"><button type="button" class="chipb" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div></sc-if>
-        <sc-if value="{{NB.mo}}" hint-placeholder-val="{{true}}"><sc-if value="{{NB.mixed}}" hint-placeholder-val="{{true}}"><span class="lbl" style="margin-top: 8px">Co przenieść?</span><div class="chips" role="radiogroup" aria-label="Co przenieść"><sc-for list="{{NB.whats}}" as="o" hint-placeholder-count="2"><button type="button" role="radio" class="chipb" aria-checked="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div></sc-if><span class="lbl" style="margin-top: 8px">Propozycje</span><div class="opts" role="radiogroup" aria-label="Nowy termin"><sc-for list="{{NB.slots}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" class="slot" aria-checked="{{o.p}}" onClick="{{o.go}}"><span class="rd" aria-hidden="true"></span><span><b class="num">{{o.t}}</b><span class="sub">{{o.m}}</span></span></button></sc-for><button type="button" role="radio" class="slot" aria-checked="{{NB.pO}}" onClick="{{NB.own}}"><span class="rd" aria-hidden="true"></span><span><b>Własny termin</b><span class="sub">Wybierz dzień i godzinę startu.</span></span></button></div><sc-if value="{{NB.isOwn}}" hint-placeholder-val="{{false}}"><div class="nb-own"><span class="lbl">Dzień</span><div class="chips"><sc-for list="{{NB.days}}" as="o" hint-placeholder-count="6"><button type="button" class="chipb" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div><span class="lbl">Start · kropka = wolne w kalendarzu</span><div class="chips"><sc-for list="{{NB.times}}" as="o" hint-placeholder-count="6"><button type="button" class="{{o.c}}" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div><span class="xs mut num">{{NB.endT}}</span></div></sc-if></sc-if>
+        <sc-if value="{{NB.mo}}" hint-placeholder-val="{{true}}"><sc-if value="{{NB.mixed}}" hint-placeholder-val="{{true}}"><span class="lbl" style="margin-top: 8px">Co przenieść?</span><div class="chips" role="radiogroup" aria-label="Co przenieść"><sc-for list="{{NB.whats}}" as="o" hint-placeholder-count="2"><button type="button" role="radio" class="chipb" aria-checked="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div></sc-if><span class="lbl" style="margin-top: 8px">Propozycje</span><div class="opts" role="radiogroup" aria-label="Nowy termin"><sc-for list="{{NB.slots}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" class="slot" aria-checked="{{o.p}}" onClick="{{o.go}}"><span class="rd" aria-hidden="true"></span><span><b class="num">{{o.t}}</b><span class="sub">{{o.m}}</span></span></button></sc-for><button type="button" role="radio" class="slot" aria-checked="{{NB.pO}}" onClick="{{NB.own}}"><span class="rd" aria-hidden="true"></span><span><b>Własny termin</b><span class="sub">Wybierz dzień i godzinę w kalendarzu.</span></span></button></div></sc-if>
       </div>
       <div class="dlg-f"><button type="button" class="btn" onClick="{{closeNb}}">Anuluj</button><button type="button" class="btn p" onClick="{{NB.ok}}">{{NB.okT}}</button></div>
     </div>
@@ -1128,11 +1128,8 @@ class Component extends DCLogic {
         if (s !== undefined) cand.push({ d, s });
       }
       const day = (c) => (c.d === TODAY ? 'Dziś' : c.d === TODAY + 1 ? 'Jutro' : WDL[c.d]) + ', ' + DN[c.d] + '.11';
-      // własny termin: dzień i godzina startu, kropka = wolne w kalendarzu
-      const TIMES = [7, 10, 13, 15, 17.5, 20].filter((s) => s + dur <= H1);
-      const oD = nbS.oD === undefined ? Math.min(6, TODAY + 1) : nbS.oD, oS = nbS.oS === undefined ? 15 : nbS.oS;
       const isOwn = slot === 'own';
-      const pick = isOwn ? { d: oD, s: oS } : cand[slot];
+      const pick = isOwn ? null : cand[slot];
       // co przenieść: tylko niezrobione zadania albo cały blok (gdy część zadań jest zrobiona)
       const tDone = (t) => { const k = b.id + ':' + t.id; return tk[k] !== undefined ? tk[k] : t.d; };
       const left = b.tasks.filter((t) => !tDone(t));
@@ -1145,14 +1142,12 @@ class Component extends DCLogic {
         chL: () => upd({ ch: 'leave' }), chM: () => upd({ ch: 'move' }), lv: ch === 'leave', mo: ch === 'move',
         reasons: REASONS.map((r) => ({ t: r, p: nbS.why === r ? 'true' : 'false', go: () => upd({ why: nbS.why === r ? null : r }) })),
         slots: cand.map((c, j) => ({ t: day(c) + ' · ' + fmt(c.s) + '–' + fmt(c.s + dur), m: j === 0 ? 'Najbliższe wolne miejsce w kalendarzu' : 'Wolne w kalendarzu', p: slot === j ? 'true' : 'false', go: () => upd({ slot: j }) })),
-        pO: isOwn ? 'true' : 'false', own: () => upd({ slot: 'own' }), isOwn,
-        days: [0, 1, 2, 3, 4, 5, 6].filter((d) => d >= TODAY).map((d) => ({ t: (d === TODAY ? 'dziś, ' : d === TODAY + 1 ? 'jutro, ' : '') + WD[d] + ' ' + DN[d] + '.11', p: oD === d ? 'true' : 'false', go: () => upd({ oD: d }) })),
-        times: TIMES.map((s) => ({ t: fmt(s), c: 'chipb' + (busy(oD, s, s + dur) || (oD === TODAY && s < NOW) ? '' : ' free'), p: oS === s ? 'true' : 'false', go: () => upd({ oS: s }) })),
-        endT: 'do ' + fmt(oS + dur) + ' · ' + (dur >= 1 ? Math.floor(dur) + ' h' : '') + (dur % 1 ? ' ' + Math.round((dur % 1) * 60) + ' min' : '') + ', tyle co blok',
+        pO: isOwn ? 'true' : 'false', own: () => upd({ slot: 'own' }),
         mixed, whats: [['rest', 'Tylko niezrobione zadania (' + left.length + ')'], ['all', 'Cały blok']].map(([w, tt]) => ({ t: tt, p: what === w ? 'true' : 'false', go: () => upd({ what: w }) })),
-        okT: ch === 'leave' ? 'Zostaw jako niezrobiony' : pick ? (what === 'rest' ? 'Przenieś zadania na ' : 'Przenieś na ') + day(pick).split(',')[0].toLowerCase() + ', ' + fmt(pick.s) : 'Przenieś',
+        okT: ch === 'leave' ? 'Zostaw jako niezrobiony' : pick ? (what === 'rest' ? 'Przenieś zadania na ' : 'Przenieś na ') + day(pick).split(',')[0].toLowerCase() + ', ' + fmt(pick.s) : isOwn ? 'Wybierz termin' : 'Przenieś',
         ok: () => ch === 'leave'
           ? set({ nb: null, ed: setSt('no'), toast: '„' + b.t + '” niezrobione' + (nbS.why ? ' · ' + nbS.why.toLowerCase() : ''), last: snap() })
+          : isOwn ? set({ nb: null, sl: { id: b.id, mode: 'move' } })
           : !pick ? null
           : what === 'rest'
           ? set({ nb: null, ed: setSt('no'), added: added.concat({ id: nid, d: pick.d, s: pick.s, e: pick.s + dur, t: b.t, c: b.c, pr: b.pr || '', st: 'plan', tasks: left.filter((t) => !t.pt).map((t, j) => ({ id: j, t: t.t, d: false })) }), pin: Object.assign({}, st.pin || {}, ...left.filter((t) => t.pt).map((t) => ({ [t.id]: nid }))), toast: left.length + ' ' + (left.length === 1 ? 'zadanie' : left.length < 5 ? 'zadania' : 'zadań') + ' z „' + b.t + '” przeniesione na ' + day(pick) + ' ' + fmt(pick.s), last: snap() })
