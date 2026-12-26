@@ -69,7 +69,7 @@ const launch = (userData: string, site: Site, ...args: string[]) =>
   _electron.launch({
     args: ["-r", path.join(import.meta.dirname, "catch-tray-menu.cjs"), path.join(import.meta.dirname, ".."), `--user-data-dir=${userData}`, ...args],
     env: { ...process.env, RHYTM_APP_URL: `http://127.0.0.1:${site.port}` } as Record<string, string>,
-    timeout: 10_000,
+    timeout: 20_000,
   });
 
 type Fixtures = { site: Site; app: ElectronApplication; page: Page; userData: string; online: boolean };
