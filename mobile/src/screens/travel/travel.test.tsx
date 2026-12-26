@@ -145,6 +145,26 @@ it("adds a point to the shown day", async () => {
   expect(calls("savePoint")[0][1]).toMatchObject({ day: 4, title: "Muzeum azulejos" });
 });
 
+it("saves the address of the stay from the plan of a day", async () => {
+  const trip = lisbon();
+  mockData = { ...travelData([{ ...trip, points: [], bookings: [], trip: { ...trip.trip, stayAddress: "", stayAt: null } }]), plan: "pro" };
+  await show(<PlanScreen />, { id: "lis", day: "1" });
+  await press("Dodaj adres: Zameldowanie: Casa Alfama");
+  await type("Adres", "Rua de São Miguel 1");
+  await press("Zapisz nocleg");
+  expect(calls("updateTrip")).toEqual([["lis", expect.objectContaining({ title: "Lizbona", stay: "Casa Alfama", stayAddress: "Rua de São Miguel 1" })]]);
+  expect(calls("updateTrip")[0][1]).not.toHaveProperty("stayAt");
+});
+
+it("starts the stay of a trip with the name of its booking", async () => {
+  const trip = lisbon();
+  mockData = { ...travelData([{ ...trip, points: [], trip: { ...trip.trip, stay: "", stayAddress: "", stayAt: null } }]), plan: "pro" };
+  await show(<PlanScreen />, { id: "lis", day: "1" });
+  await press(/^Dodaj adres/);
+  await press("Zapisz nocleg");
+  expect(calls("updateTrip")[0][1]).toMatchObject({ stay: "Casa Alfama" });
+});
+
 it("asks for one route a second and stops after two failures", async () => {
   await show(<PlanScreen />, { id: "lis", day: "2" });
   await act(async () => jest.advanceTimersByTime(100));

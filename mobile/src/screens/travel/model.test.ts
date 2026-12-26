@@ -96,6 +96,21 @@ it("puts flights and points of a day in order", () => {
   expect(allTrips(data).months.filter(({ trips }) => trips.length).map(({ trips }) => plain(trips[0].trip.title))).toEqual(["Gdańsk", "Lizbona", "Tatry"]);
 });
 
+it("puts the stay in the plan of a day and asks for its address", () => {
+  const base = phone();
+  const saved = base.trips.find((one) => one.trip.id === "lis")!;
+  const trip = { ...saved, points: [] };
+  const rowsOf = (day: number, one = trip) => dayPlan(one, day, base, null).items.map(({ time, title, stay }) => [time, plain(title), stay?.addressLabel ?? null]);
+  expect(rowsOf(1).at(-1)).toEqual(["", "Zameldowanie: Casa Alfama", ""]);
+  expect(rowsOf(2)).toEqual([]);
+  expect(rowsOf(5)[0]).toEqual(["", "Wymeldowanie: Casa Alfama", ""]);
+  const off = (stayAddress: string) => ({ ...trip, trip: { ...trip.trip, stayAddress, stayAt: null } });
+  expect(rowsOf(1, off("")).at(-1)![2]).toBe("Dodaj adres");
+  expect(rowsOf(1, off("Rua X")).at(-1)![2]).toBe("Popraw adres");
+  // An own point for the same thing is enough
+  expect(dayPlan(saved, 1, base, null).items.some(({ stay }) => stay)).toBe(false);
+});
+
 // A booking for 1000 in October: 500 paid in advance and 100 given back
 const prepaid = (accountId = "karta") => {
   const data = phone([lisbon()]);
