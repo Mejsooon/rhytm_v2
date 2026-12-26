@@ -32,6 +32,7 @@ export type HistoryActions = {
   onSkip: (item: SportItem) => void;
   onMissed: (item: SportItem) => void;
   onMove: (item: SportItem) => void;
+  onDuplicate: (item: SportItem) => void;
   onRestore: (item: SportItem) => void;
 };
 
@@ -136,27 +137,32 @@ export function ItemPopover({
 
   // The first one is the main button, except for a completed and a missed workout
   const buttons: { text: string; action: () => void; variant?: "default" | "outline" | "ghost" }[] = [];
+  const duplicate = { text: "Duplikuj", action: () => actions.onDuplicate(item) };
+  const move = { text: "Przenieś", action: () => actions.onMove(item) };
   if (done) {
     if (item.kind !== "gym") buttons.push({ text: "Edytuj", action: () => actions.onOpen(item) });
-    buttons.push({ text: "Usuń", action: () => actions.onDelete([item]), variant: "ghost" });
+    buttons.push(duplicate, { text: "Usuń", action: () => actions.onDelete([item]), variant: "ghost" });
   } else if (status === "planned") {
     buttons.push(
       { text: item.kind === "gym" ? "Zacznij trening" : "Zapisz wynik", action: () => actions.onResult(item, "save"), variant: "default" },
       { text: "Edytuj", action: () => actions.onReschedule(item) },
+      duplicate,
+      move,
       { text: "Pomiń", action: () => actions.onSkip(item), variant: "ghost" },
     );
   } else if (status === "missed") {
+    // Only a workout with the "Pomiń" button has somewhere to return to, and only while its day has not passed
+    if (item.skippedAt && item.date >= clock.today) buttons.push({ text: "Przywróć do planu", action: () => actions.onRestore(item) });
     buttons.push(
-      // Only a workout with the "Pomiń" button has somewhere to return to, and only while its day has not passed
-      item.skippedAt && item.date >= clock.today
-        ? { text: "Przywróć do planu", action: () => actions.onRestore(item) }
-        : { text: "Przenieś na inny dzień", action: () => actions.onMove(item) },
+      move,
+      duplicate,
       { text: "Zapisz wynik", action: () => actions.onResult(item, "save") },
     );
   } else {
     buttons.push(
       { text: "Oznacz jako zrobiony", action: () => actions.onResult(item, "done"), variant: "default" },
       { text: "Zapisz wynik", action: () => actions.onResult(item, "save") },
+      duplicate,
       { text: "Niezrobione", action: () => actions.onMissed(item), variant: "ghost" },
     );
   }

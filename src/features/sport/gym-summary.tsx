@@ -12,11 +12,13 @@ import { SectionCard } from "@/components/section-card";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { addDays } from "@/features/calendar/view-range";
+import { minutesNow } from "@/features/calendar/load-calendar";
+import { SlotDialog } from "@/features/calendar/slot-dialog";
+import { slotText, type Slot } from "@/features/calendar/slot-model";
 import { showLimit } from "@/features/plan/limits";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { copyWorkout, deleteTemplate, saveSessionAsTemplate } from "./actions";
+import { deleteTemplate, saveSessionAsTemplate } from "./actions";
 import { exerciseSessions, nextGoal } from "./exercise-stats";
 import { openGymLog } from "./gym-actions";
 import { ExerciseIcon } from "./gym-dialogs";
@@ -35,6 +37,7 @@ import {
   formatRest,
   formatSet,
   formatVolume,
+  hhmm,
   historyOrder,
   isBodyweightKind,
   kindOf,
@@ -43,10 +46,9 @@ import {
   recordSetIds,
   sessionVolume,
   setLabels,
-  type IsoDate,
 } from "./model";
-import { undoSession } from "./session-actions";
-import { SAVE_ERROR, BTN, DateField, SportDialog, difficultyText, useUndoToast } from "./sport-dialog";
+import { duplicateSession, undoSession } from "./session-actions";
+import { SAVE_ERROR, BTN, difficultyText, useUndoToast } from "./sport-dialog";
 import { shortDay } from "./week-model";
 
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
@@ -68,8 +70,8 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
   const router = useRouter();
   const undoToast = useUndoToast();
   const { session, profile, today } = data;
-  const [dialog, setDialog] = useState(false);
-  const [copyDay, setCopyDay] = useState<IsoDate>(addDays(today, 1));
+  // The minutes of the click that opened "Wybierz termin"
+  const [copyAt, setCopyAt] = useState<number | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [expanded, setExpanded] = useState<string[]>([]);
 
@@ -233,17 +235,14 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
     undoToast(`Zapisano szablon „${templateTitle}”`, id ? () => deleteTemplate(id) : undefined);
   }
 
-  async function copy() {
-    setWaiting(true);
-    const result = await copyWorkout(session.id, copyDay).catch(() => null);
-    setWaiting(false);
-    if (!result?.ok || !result.id) {
-      if (!showLimit(result)) toast.error(result && !result.ok ? result.message : SAVE_ERROR);
+  async function copy(to: Slot) {
+    const result = await duplicateSession({ sessionId: session.id }, to.date, hhmm(to.startMin)).catch(() => null);
+    if (!result?.ok) {
+      toast.error(result?.message ?? SAVE_ERROR);
       return;
     }
-    const id = result.id;
-    setDialog(false);
-    undoToast(`Zaplanowano „${session.title}” · ${shortDay(copyDay)}`, () => undoSession(id, null));
+    setCopyAt(null);
+    undoToast(`Skopiowano „${session.title}” na ${slotText(to, profile.clock)}`, () => undoSession(result.id, null));
   }
 
   async function logNext() {
@@ -280,8 +279,8 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                     <small className="text-xs leading-4 text-muted-foreground">ćwiczenia i liczba serii</small>
                   </span>
                 </DropdownMenuItem>
-                <DropdownMenuItem className={MENU_ITEM} onSelect={() => setDialog(true)}>
-                  <b className="text-[13px] leading-5 font-medium">Duplikuj na inny dzień</b>
+                <DropdownMenuItem className={MENU_ITEM} onSelect={() => setCopyAt(minutesNow(profile.timezone))}>
+                  <b className="text-[13px] leading-5 font-medium">Duplikuj</b>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator className="-mx-1.5 my-1 bg-[#f0f0f2]" />
                 <DropdownMenuItem className={cn(MENU_ITEM, "text-[#b42318] focus:bg-[#fdecec] focus:text-[#b42318]")} onSelect={() => {
@@ -508,32 +507,17 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
         )}
       </div>
 
-      {dialog && (
-        <SportDialog
-          title="Duplikuj na inny dzień"
-          description="Ćwiczenia i serie trafią do planu wybranego dnia, bez wartości."
-          pending={waiting}
-          onClose={() => setDialog(false)}
-          actions={
-            <Button className="px-4" disabled={waiting} onClick={() => void copy()}>
-              Duplikuj
-            </Button>
-          }
-        >
-          <div className="w-fit">
-            <DateField
-              value={copyDay}
-              onChange={setCopyDay}
-              today={today}
-              weekStart={profile.weekStart}
-              min={today}
-              shortcuts={[
-                { label: "Dziś", date: today },
-                { label: "Jutro", date: addDays(today, 1) },
-              ]}
-            />
-          </div>
-        </SportDialog>
+      {copyAt !== null && (
+        <SlotDialog
+          duplicate
+          item={{ key: `s:${session.id}`, title: session.title, date: day, startMin: minutesOf(session.start_local), durationMin: durationMin ?? 90, workout: true }}
+          today={today}
+          nowMin={copyAt}
+          clock={profile.clock}
+          weekStart={profile.weekStart}
+          onPick={copy}
+          onClose={() => setCopyAt(null)}
+        />
       )}
     </div>
   );

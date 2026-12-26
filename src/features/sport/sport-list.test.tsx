@@ -33,6 +33,7 @@ function TestHistory({ items, month = "2026-11" }: { items?: SportItem[]; month?
       onSkip={noop}
       onMissed={noop}
       onMove={noop}
+      onDuplicate={noop}
       onAdd={noop}
       onRestore={noop}
     />

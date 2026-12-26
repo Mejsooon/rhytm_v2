@@ -13,7 +13,7 @@ import { STATUS } from "./missed-dialog";
 import { hhmm, plPlural, SKIP_REASONS, type IsoDate, type RunKind, type SportItem, type SportStatus } from "./model";
 import { SportIcon, sportColor } from "./sport-icon";
 import { SportNow, type NowProps } from "./sport-now";
-import { shortDay, DAYS, formatNumber, type ExtendableRun, type weekModel } from "./week-model";
+import { shortDay, DAYS, formatNumber, type ExtendableRun, type weekModel, weekRange } from "./week-model";
 
 // Without `kind` the dialog first asks what to plan; with `templateId` (null = empty workout) it goes straight to the
 // schedule. `item` = editing a planned workout in one dialog.
@@ -31,6 +31,7 @@ export type PlanPrefill = {
 export type WeekActions = {
   onMissed: (item: SportItem) => void;
   onMove: (item: SportItem) => void;
+  onDuplicate: (item: SportItem) => void;
   onSkip: (item: SportItem) => void;
   onRestore: (item: SportItem) => void;
   onResult: (item: SportItem, mode: "save" | "done") => void;
@@ -39,12 +40,6 @@ export type WeekActions = {
 };
 
 const MARK: Record<SportStatus, string> = { done: "✓", live: "trwa", toConfirm: "?", planned: "plan", missed: "×" };
-
-// "16–22.11", and across months "30.11–6.12"
-export function weekRange(from: IsoDate, to: IsoDate): string {
-  const dayText = (d: IsoDate) => `${Number(d.slice(8))}.${d.slice(5, 7)}`;
-  return `${from.slice(5, 7) === to.slice(5, 7) ? Number(from.slice(8)) : dayText(from)}–${dayText(to)}`;
-}
 
 export function SportWeek({
   model,
@@ -192,6 +187,7 @@ function Tile({
   busy,
   onMissed,
   onMove,
+  onDuplicate,
   onSkip,
   onRestore,
   onResult,
@@ -209,7 +205,7 @@ function Tile({
   } else {
     // One skipped with today's or a future date can still return to its day
     if (status === "missed" && item.date >= today) actions.push({ text: "Przywróć do planu", action: () => onRestore(item) });
-    actions.push({ text: "Przenieś na inny dzień", action: () => onMove(item) });
+    actions.push({ text: "Przenieś", action: () => onMove(item) }, { text: "Duplikuj", action: () => onDuplicate(item) });
     if (status === "missed") actions.push({ text: "Zapisz wynik", action: () => onResult(item, "save") });
     else {
       actions.push({ text: "Edytuj", action: () => onPlan({ kind: item.kind, item }) });

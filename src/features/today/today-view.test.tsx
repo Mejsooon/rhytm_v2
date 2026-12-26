@@ -48,6 +48,7 @@ const {
 vi.mock("@/features/calendar/actions", () => ({
   createBlock,
   changeOccurrence,
+  loadSlotBusy: vi.fn(async () => ({ ok: true, busy: [] })),
 }));
 vi.mock("@/features/categories/actions", () => ({ createCategory }));
 vi.mock("@/features/travel/actions", () => ({}));
@@ -289,7 +290,7 @@ describe("TodayView — blocks under the buttons", () => {
     expect(screen.queryByRole("button", { name: "Odnowienia" })).not.toBeInTheDocument();
   });
 
-  it("\"Wniosek\" moves tonight's block: its block closes and the move dialog opens", async () => {
+  it("\"Wniosek\" moves tonight's block: its block closes and \"Wybierz termin\" opens on the suggested slot", async () => {
     const d = todayData();
     const days = Array.from({ length: 20 }, (_, i) => `2026-${i < 4 ? `10-${28 + i}` : `11-${String(i - 3).padStart(2, "0")}`}`);
     render(
@@ -307,7 +308,8 @@ describe("TodayView — blocks under the buttons", () => {
     expect(insight).toHaveTextContent("„Nauka do kolokwium” stoi dziś na 18:30");
     await userEvent.click(within(insight).getByRole("button", { name: /^Przenieś na / }));
     expect(screen.queryByRole("dialog", { name: "Wniosek" })).not.toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: /Nauka do kolokwium/ })).toBeInTheDocument();
+    const picker = screen.getByRole("dialog", { name: "Przenieś „Nauka do kolokwium”" });
+    expect(within(picker).getByRole("button", { name: "Przenieś na wt. 17.11, 11:00" })).toBeEnabled();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.getByRole("button", { name: "Wniosek" })).toHaveFocus());
   });

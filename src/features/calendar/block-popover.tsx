@@ -97,6 +97,8 @@ export function BlockPopover({
   onConfirm,
   onMissed,
   onEdit,
+  onDuplicate,
+  onMove,
   onDelete,
   onClose,
   align = "start",
@@ -116,6 +118,9 @@ export function BlockPopover({
   onConfirm: () => void;
   onMissed: () => void;
   onEdit: () => void;
+  onDuplicate: () => void;
+  // Missing = the block cannot be moved (done)
+  onMove?: () => void;
   onDelete: () => void;
   onClose: () => void;
   // "end" (the popover's bottom at the anchor's bottom) opens it upwards
@@ -308,7 +313,7 @@ export function BlockPopover({
           // A click on another block has already opened the next popover: returning the focus would close it at once
           if (anchor.isConnected && !document.querySelector("[data-slot=popover-content]")) anchor.focus();
         }}
-        className="relative flex max-h-(--radix-popover-content-available-height) w-[300px] flex-col overflow-y-auto rounded-[8px] border-black/[.07] p-3.5 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]"
+        className="relative flex max-h-(--radix-popover-content-available-height) w-[344px] flex-col overflow-y-auto rounded-[8px] border-black/[.07] p-3.5 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]"
       >
         <Button
           variant="ghost"
@@ -580,6 +585,14 @@ export function BlockPopover({
           >
             Edytuj
           </Button>
+          <Button variant="outline" size="sm" onClick={onDuplicate} className={BUTTON}>
+            Duplikuj
+          </Button>
+          {onMove && (
+            <Button variant="outline" size="sm" onClick={onMove} className={BUTTON}>
+              Przenieś
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"

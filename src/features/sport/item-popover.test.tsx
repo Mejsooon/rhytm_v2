@@ -22,6 +22,7 @@ function openPopover(key: string, changes: Partial<SportItem> = {}) {
     onSkip: vi.fn(),
     onMissed: vi.fn(),
     onMove: vi.fn(),
+    onDuplicate: vi.fn(),
     onRestore: vi.fn(),
   };
   const onClose = vi.fn();
@@ -35,24 +36,23 @@ function openPopover(key: string, changes: Partial<SportItem> = {}) {
 }
 
 describe("workout popover", () => {
-  it("a missed one with a future date has \"Przywróć do planu\", with a past date \"Przenieś na inny dzień\"", async () => {
+  it("a missed one with a future date has \"Przywróć do planu\", with a past date only \"Przenieś\"", async () => {
     const skipped = { sessionId: "p1", skippedAt: "2026-11-17T10:00:00Z" };
     const upcoming = openPopover(PLAN, skipped);
-    expect(within(upcoming.dialog).queryByRole("button", { name: "Przenieś na inny dzień" })).toBeNull();
     await upcoming.click("Przywróć do planu");
     expect(upcoming.onRestore).toHaveBeenCalledWith(upcoming.item);
     upcoming.unmount();
 
     const past = openPopover(PLAN, { ...skipped, date: "2026-11-05" });
     expect(within(past.dialog).queryByRole("button", { name: "Przywróć do planu" })).toBeNull();
-    await past.click("Przenieś na inny dzień");
+    await past.click("Przenieś");
     expect(past.onMove).toHaveBeenCalledWith(past.item);
   });
 
   it("a past template day without a log can only be moved or logged", () => {
     const { dialog } = openPopover(PLAN, { date: "2026-11-05" });
     expect(within(dialog).queryByRole("button", { name: "Przywróć do planu" })).toBeNull();
-    expect(within(dialog).getByRole("button", { name: "Przenieś na inny dzień" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Przenieś" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Zapisz wynik" })).toBeInTheDocument();
   });
 

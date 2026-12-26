@@ -33,6 +33,7 @@ import { dayCounts, finishTargets, flowBar, flowMode, flowRows, summaryLine, tem
 import { EveningBanner, FreeDayBanner } from "./free-day";
 import type { TodayData } from "./load-today";
 import { todayHabits } from "./model";
+import { SlotDialog } from "@/features/calendar/slot-dialog";
 import { MoveDialog } from "./move-dialog";
 import { takeQuickRequest, type QuickAction } from "./quick-request";
 import { Readouts } from "./readouts";
@@ -119,7 +120,9 @@ export function TodayView({
   const [dialog, setDialog] = useState<AddWindow>(null);
   const [newBlock, setNewBlock] = useState<BlockDialogInitial | null>(null);
   const [newHabit, setNewHabit] = useState(false);
-  const [moving, setMoving] = useState<{ block: TodayBlock; own?: { date: IsoDate; startMin: number } } | null>(null);
+  const [moving, setMoving] = useState<{ block: TodayBlock } | null>(null);
+  // "Wybierz termin" opened directly; `initial` = the suggestion of "Wniosek"
+  const [picking, setPicking] = useState<{ block: TodayBlock; initial?: { date: IsoDate; startMin: number } } | null>(null);
   // After a partial save the dialog stays with only the part to retry
   const [summary, setSummary] = useState<"all" | "blocks" | "meals" | null>(null);
   // The block, its tasks and habits still open when the dialog opened, seconds to the end
@@ -604,6 +607,7 @@ export function TodayView({
     router.refresh();
   }
 
+  const isSeries = (b: TodayBlock) => data.occurrences.find((o) => o.key === b.key)?.recurring ?? false;
   async function quickMove(b: TodayBlock, p: Proposal) {
     const prev = previousStatus(b);
     const result = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to: { date: p.date, startMin: p.startMin }, scope: "all" }).catch(
@@ -614,11 +618,11 @@ export function TodayView({
       return;
     }
     // A series occurrence keeps its key, a one-off block gets the new date
-    const isSeries = data.occurrences.find((o) => o.key === b.key)?.recurring ?? false;
+    const inSeries = isSeries(b);
     announce(`${b.title} → ${p.short}`, () =>
       void restoreOccurrence({
         blockId: b.blockId,
-        date: isSeries ? b.origDate : p.date,
+        date: inSeries ? b.origDate : p.date,
         to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin },
         status: prev,
       })
@@ -648,20 +652,21 @@ export function TodayView({
   // reverse action.
   async function move(b: TodayBlock, to: { date: IsoDate; startMin: number }, scope: "all" | "rest") {
     const prev = previousStatus(b);
-    const isSeries = data.occurrences.find((o) => o.key === b.key)?.recurring ?? false;
+    const inSeries = isSeries(b);
     const result = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to, scope }).catch(() => null);
     if (!result?.ok) {
       toast.error(result?.message ?? SAVE_ERROR, { action: { label: "Ponów", onClick: () => void move(b, to, scope) } });
       return;
     }
     setMoving(null);
+    setPicking(null);
     announce(
       `„${b.title}” przeniesione na ${slotShort(to.date, to.startMin, today, profile.clock)}`,
       scope === "all"
         ? () =>
             void restoreOccurrence({
               blockId: b.blockId,
-              date: isSeries ? b.origDate : to.date,
+              date: inSeries ? b.origDate : to.date,
               to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin },
               status: prev,
             })
@@ -779,7 +784,7 @@ export function TodayView({
               blocks={blocks}
               nowMin={now}
               busy={busy}
-              onMove={(block, own) => setMoving({ block, own })}
+              onMove={(block, initial) => setPicking({ block, initial })}
             />
             {!newAccount && (
               <Button
@@ -875,6 +880,7 @@ export function TodayView({
               onExtend={(b) => void extend(b)}
               onSkip={(b) => void applyStatus(b, "missed")}
               onMove={(b, p) => void quickMove(b, p)}
+              onPickSlot={(b) => setPicking({ block: b })}
               onLater={(key) => {
                 setPostponed((p) => [...p, key]);
                 announce("Później zapytamy ponownie", null);
@@ -932,10 +938,23 @@ export function TodayView({
           nowMin={now}
           clock={profile.clock}
           categoryName={data.categories.find((c) => c.id === moving.block.categoryId)?.name ?? null}
-          initialOwn={moving.own}
+          weekStart={profile.weekStart}
+          recurring={isSeries(moving.block)}
           onLeave={(reason) => leaveUndone(moving.block, reason)}
           onMove={(to, scope) => move(moving.block, to, scope)}
           onClose={() => setMoving(null)}
+        />
+      )}
+      {picking && (
+        <SlotDialog
+          item={{ ...picking.block, date: picking.block.day, workout: false, recurring: isSeries(picking.block) }}
+          initial={picking.initial}
+          today={today}
+          nowMin={now}
+          clock={profile.clock}
+          weekStart={profile.weekStart}
+          onPick={(to) => move(picking.block, to, "all")}
+          onClose={() => setPicking(null)}
         />
       )}
       {summary && (

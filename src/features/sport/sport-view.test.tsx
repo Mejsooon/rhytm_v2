@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }),
   markMissed: vi.fn(),
   moveSession: vi.fn(),
+  duplicateSession: vi.fn(),
   restoreToPlan: vi.fn(),
   extendRun: vi.fn(),
   undoSession: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock("sonner", () => ({ toast: m.toast }));
 vi.mock("./session-actions", () => ({
   markMissed: m.markMissed,
   moveSession: m.moveSession,
+  duplicateSession: m.duplicateSession,
   restoreToPlan: m.restoreToPlan,
   extendRun: m.extendRun,
   undoSession: m.undoSession,
@@ -32,7 +34,10 @@ vi.mock("./actions", () => ({
   saveRun: vi.fn(),
 }));
 vi.mock("./activity-actions", () => ({ saveActivity: vi.fn() }));
-vi.mock("@/features/calendar/actions", () => ({ loadMoveBusy: vi.fn().mockResolvedValue({ ok: false }) }));
+vi.mock("@/features/calendar/actions", () => ({
+  loadMoveBusy: vi.fn().mockResolvedValue({ ok: false }),
+  loadSlotBusy: vi.fn().mockResolvedValue({ ok: true, busy: [] }),
+}));
 vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
 
 import { askSport } from "./link-request";
@@ -74,20 +79,23 @@ beforeEach(() => {
   vi.clearAllMocks();
   const ok = { ok: true, id: "s1", before: BEFORE };
   for (const action of [m.markMissed, m.moveSession, m.restoreToPlan, m.extendRun]) action.mockResolvedValue(ok);
+  m.duplicateSession.mockResolvedValue({ ok: true, id: "s2", before: null });
   for (const action of [m.undoSession, m.cancelGymLog, m.deleteItems]) action.mockResolvedValue({ ok: true });
   m.openGymLog.mockResolvedValue({ ok: true, id: "wpis" });
 });
 afterEach(() => vi.useRealTimers());
 
 describe("missed workout", () => {
-  it("a click on a live workout shows a choice; \"Niezrobione\" opens the dialog with the first free day", async () => {
+  it("a click on a live workout shows a choice; \"Niezrobione\" leads to \"Wybierz termin\" with the first free day", async () => {
     renderView();
     await userEvent.click(tile(/^Spokojny, wt\. 17\.11/));
     const popover = screen.getByRole("dialog", { name: "Spokojny" });
     expect(within(popover).getByRole("button", { name: "Oznacz jako zrobiony" })).toBeInTheDocument();
     await userEvent.click(within(popover).getByRole("button", { name: "Niezrobione" }));
     const dialog = screen.getByRole("dialog", { name: "Spokojny — niezrobiony?" });
-    expect(within(dialog).getByRole("button", { name: "Przenieś na śr. 18.11" })).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Wybierz termin" }));
+    const picker = screen.getByRole("dialog", { name: "Przenieś „Spokojny”" });
+    expect(await within(picker).findByRole("button", { name: "Przenieś na śr. 18.11, 16:00" })).toBeInTheDocument();
     expect(m.markMissed).not.toHaveBeenCalled();
   });
 
@@ -121,12 +129,29 @@ describe("missed workout", () => {
   it("a move and \"Cofnij\" restore the schedule", async () => {
     renderView();
     await userEvent.click(tile(/^Push, czw\. 19\.11/));
-    await userEvent.click(screen.getByRole("button", { name: "Przenieś na inny dzień" }));
-    await userEvent.click(within(screen.getByRole("dialog", { name: "Przenieś „Push”" })).getByRole("button", { name: "Przenieś na śr. 18.11" }));
-    expect(m.moveSession).toHaveBeenCalledWith({ templateId: TEMPLATE_PUSH, date: "2026-11-19" }, "2026-11-18");
-    await waitFor(() => expect(lastToast()).toBe("„Push” przeniesiony na śr. 18.11"));
+    await userEvent.click(screen.getByRole("button", { name: "Przenieś" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Przenieś „Push”" }));
+    // In place there is nothing to save
+    expect(dialog.getByRole("button", { name: "Przenieś" })).toBeDisabled();
+    dialog.getByRole("button", { name: /^Push, czw\. 19\.11/ }).focus();
+    await userEvent.keyboard("{ArrowLeft}{ArrowDown}");
+    await userEvent.click(dialog.getByRole("button", { name: "Przenieś na śr. 18.11, 15:15" }));
+    expect(m.moveSession).toHaveBeenCalledWith({ templateId: TEMPLATE_PUSH, date: "2026-11-19" }, "2026-11-18", "15:15");
+    await waitFor(() => expect(lastToast()).toBe("„Push” przeniesiony na śr. 18.11, 15:15"));
     await undo();
     expect(m.undoSession).toHaveBeenCalledWith("s1", BEFORE);
+  });
+
+  it("\"Duplikuj\" plans a copy on the nearest free day, and \"Cofnij\" removes it", async () => {
+    renderView();
+    await userEvent.click(tile(/^Push, czw\. 19\.11/));
+    await userEvent.click(screen.getByRole("button", { name: "Duplikuj" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Duplikuj „Push”" }));
+    await userEvent.click(await dialog.findByRole("button", { name: "Duplikuj na pt. 20.11, 15:00" }));
+    expect(m.duplicateSession).toHaveBeenCalledWith({ templateId: TEMPLATE_PUSH, date: "2026-11-19" }, "2026-11-20", "15:00");
+    await waitFor(() => expect(lastToast()).toBe("Skopiowano „Push” na pt. 20.11, 15:00"));
+    await undo();
+    expect(m.undoSession).toHaveBeenCalledWith("s2", null);
   });
 
   it("\"Pomiń\" at a plan works at once and has \"Cofnij\"", async () => {
@@ -168,7 +193,7 @@ describe("missed workout", () => {
     data.items = [...data.items, { ...push, key: `t:${TEMPLATE_PUSH}:2026-11-16`, date: "2026-11-16" }];
     renderView(data);
     await userEvent.click(tile(/^Push, pon\. 16\.11, niezrobiony/));
-    expect(screen.getByRole("button", { name: "Przenieś na inny dzień" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Przenieś" })).toBeInTheDocument();
     expect(m.openGymLog).not.toHaveBeenCalled();
     await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Zapisz wynik" }));
     expect(m.openGymLog).toHaveBeenCalledWith({ date: "2026-11-16", start: "15:00", templateId: TEMPLATE_PUSH, occurrenceDate: "2026-11-16" });
@@ -179,7 +204,7 @@ describe("missed workout", () => {
 describe("focus after the missed dialog", () => {
   async function openDialog() {
     await userEvent.click(tile(/^Push, czw\. 19\.11/));
-    await userEvent.click(screen.getByRole("button", { name: "Przenieś na inny dzień" }));
+    await userEvent.click(screen.getByRole("button", { name: "Przenieś" }));
   }
 
   it("\"Anuluj\" gives focus back to the tile", async () => {
@@ -192,6 +217,8 @@ describe("focus after the missed dialog", () => {
   it("after a save that replaces the tile, the week card gets focus", async () => {
     renderView();
     await openDialog();
+    screen.getByRole("button", { name: /^Push, czw\. 19\.11 .*Strzałki/ }).focus();
+    await userEvent.keyboard("{ArrowLeft}");
     await userEvent.click(screen.getByRole("button", { name: /^Przenieś na śr/ }));
     await waitFor(() => expect(card()).toHaveFocus());
   });
@@ -496,7 +523,7 @@ describe("history", () => {
     data.items = [...data.items, { ...push, key: `t:${TEMPLATE_PUSH}:2026-11-05`, date: "2026-11-05" }];
     renderView(data);
     await userEvent.click(button(/^Otwórz: Push, czw\. 5\.11/));
-    await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Przenieś na inny dzień" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Przenieś" }));
     expect(screen.getByRole("dialog", { name: "Przenieś „Push”" })).toBeInTheDocument();
     expect(m.openGymLog).not.toHaveBeenCalled();
     // A dialog opened from the calendar gives focus back to that workout

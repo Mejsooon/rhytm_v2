@@ -26,6 +26,8 @@ const {
   moveOccurrence,
   restoreOccurrence,
   loadMoveBusy,
+  loadSlotBusy,
+  sessions,
   setHabitCheck,
   setHabitProgress,
   toggleTask,
@@ -36,6 +38,8 @@ const {
   toggleTask: vi.fn(),
   setPointCalendar: vi.fn(),
   loadMoveBusy: vi.fn(),
+  loadSlotBusy: vi.fn(),
+  sessions: { duplicateSession: vi.fn(), moveSession: vi.fn(), undoSession: vi.fn() },
   setBlockStatus: vi.fn(),
   moveOccurrence: vi.fn(),
   restoreOccurrence: vi.fn(),
@@ -57,7 +61,8 @@ vi.mock("@/features/categories/actions", () => ({
   createCategory,
 }));
 vi.mock("./settings-actions", () => ({ saveCalendarSettings }));
-vi.mock("./actions", () => ({ createBlock, changeOccurrence, loadMoveBusy }));
+vi.mock("./actions", () => ({ createBlock, changeOccurrence, loadMoveBusy, loadSlotBusy }));
+vi.mock("@/features/sport/session-actions", () => sessions);
 vi.mock("@/features/habits/actions", () => ({ setHabitCheck, setHabitProgress }));
 vi.mock("@/features/pages/actions", () => ({ updateField }));
 vi.mock("@/features/travel/actions", () => ({
@@ -1318,7 +1323,7 @@ describe("CalendarView — workouts", () => {
     renderUi(dataWithSport(false));
     await userEvent.click(screen.getByRole("link", { name: /^Spokojny/ }));
     const popover = await screen.findByRole("dialog", { name: "Trening Spokojny" });
-    expect(within(popover).getByRole("link", { name: "Przejdź do treningu" })).toHaveAttribute(
+    expect(within(popover).getByRole("link", { name: "Otwórz trening" })).toHaveAttribute(
       "href",
       "/sport?miesiac=2026-11&wybrany=s:s1",
     );
@@ -1355,7 +1360,7 @@ describe("CalendarView — workouts", () => {
     );
     await userEvent.click(screen.getByRole("link", { name: /^Push/ }));
     const popover = await screen.findByRole("dialog", { name: "Trening Push" });
-    expect(within(popover).getByRole("link", { name: "Przejdź do treningu" })).toHaveAttribute(
+    expect(within(popover).getByRole("link", { name: "Otwórz trening" })).toHaveAttribute(
       "href",
       "/sport?miesiac=2026-11&wybrany=t:t1:2026-11-19",
     );
@@ -1801,6 +1806,65 @@ describe("CalendarView — status in the block popover", () => {
     moveOccurrence.mockResolvedValue({ ok: true });
     restoreOccurrence.mockResolvedValue({ ok: true });
     loadMoveBusy.mockResolvedValue({ ok: true, busy: [] });
+    loadSlotBusy.mockResolvedValue({ ok: true, busy: [] });
+  });
+
+  it("\"Duplikuj\" makes a one-off copy with the block's own tasks to do again, and Undo deletes it", async () => {
+    const d = pendingData();
+    d.blocks[0] = { ...d.blocks[0], start_local: "2026-11-10T08:00:00", recurrence: { freq: "weekly" } } as never;
+    const makeTask = (id: string, position: number, projectTask: string | null) => ({
+      id, user_id: "u1", title: id, done: true, done_at: null, due_date: "2026-11-17", block_id: "b1",
+      occurrence_date: "2026-11-17", position, created_at: null, project_task_id: projectTask,
+    });
+    d.tasks = [makeTask("Drugie", 2, null), makeTask("Pierwsze", 1, null), makeTask("Z projektu", 3, "p1")];
+    createBlock.mockResolvedValue({ ok: true, id: "new" });
+    changeOccurrence.mockResolvedValue({ ok: true });
+    renderUi(d);
+    await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Duplikuj" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Duplikuj „Algebra”" }));
+    await userEvent.click(await dialog.findByRole("button", { name: "Duplikuj na śr. 18.11, 08:00" }));
+    expect(createBlock).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Algebra", date: "2026-11-18", startMin: 480, durationMin: 60, recurrence: null, tasks: ["Pierwsze", "Drugie"] }),
+    );
+    await waitFor(() => expect(toastShow).toHaveBeenCalledWith("Skopiowano „Algebra” na śr. 18.11, 08:00", expect.anything()));
+    expect(screen.queryByRole("dialog", { name: "Duplikuj „Algebra”" })).toBeNull();
+    await act(async () => undoOf("Skopiowano")());
+    expect(changeOccurrence).toHaveBeenCalledWith({ blockId: "new", date: "2026-11-18", scope: "all", delete: true, discard: true });
+  });
+
+  it("\"Przenieś\" changes the day and the time; a taken slot only warns", async () => {
+    loadSlotBusy.mockResolvedValue({ ok: true, busy: [{ key: "x", title: "Fizyka", color: "#112233", day: "2026-11-19", startMin: 990, endMin: 1050 }] });
+    renderUi(pendingData());
+    await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Przenieś" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Przenieś „Algebra”" }));
+    expect(loadSlotBusy).toHaveBeenCalledWith("b1:2026-11-17", "2026-11-16");
+    const preview = await dialog.findByRole("button", { name: /^Algebra, śr\. 18\.11/ });
+    preview.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const time = dialog.getByRole("textbox", { name: "Godzina startu" });
+    await userEvent.clear(time);
+    await userEvent.type(time, "16:40");
+    expect(dialog.getByRole("status")).toHaveTextContent("Masz już „Fizyka” (16:30–17:30). Możesz zapisać mimo to.");
+    await userEvent.click(dialog.getByRole("button", { name: "Przenieś na czw. 19.11, 16:40" }));
+    expect(moveOccurrence).toHaveBeenCalledWith(expect.objectContaining({ blockId: "b1", to: { date: "2026-11-19", startMin: 1000 }, scope: "all" }));
+    await waitFor(() => expect(toastShow).toHaveBeenCalledWith("„Algebra” przeniesiony na czw. 19.11, 16:40", expect.anything()));
+  });
+
+  it("a wrong time blocks saving", async () => {
+    renderUi(pendingData());
+    await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Przenieś" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Przenieś „Algebra”" }));
+    await dialog.findByRole("button", { name: /^Przenieś na/ });
+    const time = dialog.getByRole("textbox", { name: "Godzina startu" });
+    for (const [text, message] of [["7:0", "Wpisz godzinę"], ["23:30", "północ"]]) {
+      await userEvent.clear(time);
+      await userEvent.type(time, text);
+      expect(dialog.getByRole("status")).toHaveTextContent(message);
+      expect(dialog.getByRole("button", { name: /^Przenieś( na|$)/ })).toBeDisabled();
+    }
   });
 
   it("\"Do potwierdzenia\": \"Zrobione\" saves the status and Undo removes it", async () => {
@@ -1841,8 +1905,8 @@ describe("CalendarView — status in the block popover", () => {
     expect(moveOccurrence).toHaveBeenCalledWith(
       expect.objectContaining({ blockId: "b1", date: "2026-11-17", scope: "all" }),
     );
-    await waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining("przeniesione na"), expect.anything()));
-    await act(async () => undoOf("przeniesione na")());
+    await waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining("przeniesiony na"), expect.anything()));
+    await act(async () => undoOf("przeniesiony na")());
     // A moved one-off block has a key with the new date; it returns to 17 Nov 08:00 with the old status
     const target = moveOccurrence.mock.calls[0][0].to;
     expect(restoreOccurrence).toHaveBeenCalledWith({
@@ -1870,8 +1934,8 @@ describe("CalendarView — status in the block popover", () => {
     expect(moveOccurrence).toHaveBeenCalledWith(
       expect.objectContaining({ blockId: "b1", date: "2026-11-17", scope: "rest" }),
     );
-    await waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining("przeniesione na"), expect.anything()));
-    const options = toastShow.mock.calls.find((c) => String(c[0]).includes("przeniesione na"))![1];
+    await waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining("przeniesiony na"), expect.anything()));
+    const options = toastShow.mock.calls.find((c) => String(c[0]).includes("przeniesiony na"))![1];
     expect(options.action).toBeUndefined();
   });
 

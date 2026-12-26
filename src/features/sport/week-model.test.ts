@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SportProfile } from "./load-sport";
 import type { SportItem } from "./model";
-import { moveDays, ownSport, weekModel } from "./week-model";
+import { ownSport, weekModel } from "./week-model";
 
 // Today is Tuesday 17.11.2026, 10:00; week Mon 16 – Sun 22
 const CLOCK = { today: "2026-11-17", nowMin: 600 };
@@ -112,31 +112,6 @@ describe("weekModel: week from Sunday and to confirm", () => {
     const m = weekModel([item], { ...PROFILE, workoutsGoalOn: false }, CLOCK);
     expect(m.days[1].items[0].status).toBe("toConfirm");
     expect(m.goals[0]).toMatchObject({ done: 0, planned: 5, missing: 20 });
-  });
-});
-
-describe("moveDays", () => {
-  it("on Sunday moveDays gives the next 6 days", () => {
-    const days = moveDays([], sportItem({ date: "2026-11-22" }), { today: "2026-11-22", nowMin: 600 });
-    expect(days.map((d) => d.date)).toEqual(["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28"]);
-    expect(days.every((d) => d.free)).toBe(true);
-  });
-
-  it("a busy day has free=false, a missed one and the workout itself do not take it", () => {
-    const movedItem = sportItem({ key: "s:m", date: "2026-11-16" });
-    const days = moveDays(
-      [movedItem, sportItem({ key: "s:1", date: "2026-11-18" }), sportItem({ key: "s:2", date: "2026-11-19", skippedAt: "2026-11-19T10:00:00Z" })],
-      movedItem,
-      CLOCK,
-    );
-    expect(days[0]).toEqual({ date: "2026-11-18", free: false });
-    expect(days[1]).toEqual({ date: "2026-11-19", free: true });
-  });
-
-  it("leaves out the day of the workout itself", () => {
-    const days = moveDays([], sportItem({ date: "2026-11-19" }), CLOCK);
-    expect(days).toHaveLength(6);
-    expect(days.map((d) => d.date)).not.toContain("2026-11-19");
   });
 });
 

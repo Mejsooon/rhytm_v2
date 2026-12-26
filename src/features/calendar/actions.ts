@@ -6,10 +6,12 @@ import { redirect } from "next/navigation";
 import type { Database, Json } from "@/types/database";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
+import { loadTripEvents } from "@/features/travel/load-travel";
+import { tripEvents } from "@/features/travel/model";
 import { safeTimezone } from "@/lib/time/timezones";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import type { Busy } from "@/features/today/slots-model";
-import { sportStatus } from "@/features/sport/model";
+import { SPORT_COLOR, sportStatus } from "@/features/sport/model";
 import { loadCalendar, loadCalendarProfile, minutesNow } from "./load-calendar";
 import { addDays } from "./view-range";
 import { loadOccurrence } from "./load-occurrence";
@@ -17,6 +19,7 @@ import { planScopeChange, type BlockPatch, type Scope } from "./scope";
 import { changeOccurrenceSchema, createBlockSchema, isoDateSchema } from "./schemas";
 import { normalizeSeriesStart } from "./series-start";
 import { expandOccurrences, type Recurrence } from "./occurrences";
+import { TRIP_COLOR } from "./trip-model";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const INVALID_PROJECT = "Wybierz inny projekt.";
@@ -540,42 +543,70 @@ export async function changeOccurrence(input: {
   return { ok: true, ...(newId && { id: newId }), ...(newDate !== fields.date && { date: newDate }) };
 }
 
-// Busy times for the "leave or move" dialog, as on Today: all occurrences (no category filter) and workouts from today
-// to today+6 in the profile time zone, without the one being moved. With `day` (the workout plan dialog)
-// only that day and its neighbours, because a block can cross midnight.
-export async function loadMoveBusy(
+type Taken = Busy & { key: string; title: string; color: string };
+
+// All occurrences (no category filter), workouts and timed trip entries of the range, without the one being moved
+async function takenTimes(
   excludeKey: string | null,
-  day?: IsoDate,
-): Promise<{ ok: true; busy: (Busy & { title: string })[] } | { ok: false }> {
+  rangeFrom: (today: IsoDate) => { from: IsoDate; to: IsoDate },
+  withTrips: boolean,
+): Promise<{ ok: true; busy: Taken[] } | { ok: false }> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
-  if ((excludeKey !== null && typeof excludeKey !== "string") || (day !== undefined && !isoDateSchema.safeParse(day).success))
-    return { ok: false };
+  if (excludeKey !== null && typeof excludeKey !== "string") return { ok: false };
   try {
     const profile = await loadCalendarProfile(supabase, user.id);
     const today = todayIso(profile.timezone);
     const nowMin = minutesNow(profile.timezone);
-    const from = day ? addDays(day, -1) : today;
-    const end = addDays(day ?? today, day ? 1 : 6);
-    const calendar = await loadCalendar(supabase, user.id, { from, to: end }, profile, today, {
-      allWorkouts: true,
-    });
+    const range = rangeFrom(today);
+    const [calendar, trips] = await Promise.all([
+      loadCalendar(supabase, user.id, range, profile, today, { allWorkouts: true }),
+      withTrips ? loadTripEvents(supabase, user.id, range) : null,
+    ]);
+    const colors = new Map(calendar.categories.map((c) => [c.id, c.color]));
     return {
       ok: true,
       busy: [
-        ...expandOccurrences(calendar.blocks, calendar.exceptions, from, end)
+        ...expandOccurrences(calendar.blocks, calendar.exceptions, range.from, range.to)
           .filter((o) => o.key !== excludeKey)
-          .map((o) => ({ title: o.title, day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
+          .map((o) => ({
+            key: o.key,
+            title: o.title,
+            color: (o.categoryId && colors.get(o.categoryId)) || "#a3a3a3",
+            day: o.date,
+            startMin: o.startMin,
+            endMin: o.startMin + o.durationMin,
+          })),
         // A missed workout does not take up time
         ...calendar.sport
           .filter((i) => sportStatus(i, { today, nowMin }) !== "missed" && i.key !== excludeKey)
-          .map((i) => ({ title: i.title, day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
+          .map((i) => ({ key: i.key, title: i.title, color: SPORT_COLOR, day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
+        ...(trips?.trips ?? [])
+          .flatMap((t) => tripEvents(t, range.from, range.to, trips!.context))
+          .flatMap((e) => (e.startMin === null || e.endMin === null ? [] : [{ key: e.key, title: e.title, color: TRIP_COLOR, day: e.date, startMin: e.startMin, endMin: e.endMin }])),
       ],
     };
   } catch {
     return { ok: false };
   }
+}
+
+// Busy times for the "leave or move" dialog, as on Today: from today to today+6 in the profile time zone. With `day`
+// (the workout plan dialog) only that day and its neighbours, because a block can cross midnight.
+export async function loadMoveBusy(
+  excludeKey: string | null,
+  day?: IsoDate,
+): Promise<{ ok: true; busy: (Busy & { title: string })[] } | { ok: false }> {
+  if (day !== undefined && !isoDateSchema.safeParse(day).success) return { ok: false };
+  const result = await takenTimes(excludeKey, (today) => (day ? { from: addDays(day, -1), to: addDays(day, 1) } : { from: today, to: addDays(today, 6) }), false);
+  return result.ok ? { ok: true, busy: result.busy.map(({ title, day, startMin, endMin }) => ({ title, day, startMin, endMin })) } : result;
+}
+
+// Two weeks from the given day for "Wybierz termin", with the day before, because a workout can end after midnight
+export async function loadSlotBusy(excludeKey: string | null, from: IsoDate): Promise<{ ok: true; busy: Taken[] } | { ok: false }> {
+  if (!isoDateSchema.safeParse(from).success) return { ok: false };
+  return takenTimes(excludeKey, () => ({ from: addDays(from, -1), to: addDays(from, 13) }), true);
 }

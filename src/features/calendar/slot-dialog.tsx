@@ -1,0 +1,333 @@
+"use client";
+
+// "Wybierz termin": one dialog for moving and duplicating blocks and workouts. It only picks a slot; the parent saves
+// and closes it.
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Dialog as DialogPrimitive } from "radix-ui";
+
+import type { IsoDate } from "@/components/controls/calendar-math";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { hhmm } from "@/features/sport/model";
+import { findClash } from "@/features/sport/plan-times";
+import { DAYS, shortDay, weekRange } from "@/features/sport/week-model";
+import { cn } from "@/lib/utils";
+import { loadSlotBusy } from "./actions";
+import { layoutDay } from "./day-layout";
+import { clockText, dayPieces, firstSlot, isPast, latestStart, parseSlotTime, searchFrom, slotText, type Slot, type SlotBusy, type SlotItem } from "./slot-model";
+import { tint } from "./time-grid";
+import { useGridDrag } from "./use-grid-drag";
+import { addDays, viewRange, weekdayOf } from "./view-range";
+
+const HOUR = 44;
+const COLUMNS = "grid grid-cols-[56px_repeat(7,minmax(0,1fr))]";
+const NAV = "grid h-8 min-w-[34px] cursor-pointer place-items-center border-l border-black/10 bg-white px-2.5 text-[13.5px] font-medium outline-none first:border-l-0 hover:bg-[#f6f6f6] focus-visible:shadow-focus disabled:cursor-not-allowed disabled:text-[#a1a1aa]";
+const box = (from: number, to: number) => ({ top: (from / 60) * HOUR + 1, height: Math.max(10, ((Math.min(1440, to) - from) / 60) * HOUR - 2) });
+
+export function SlotDialog({
+  item,
+  duplicate = false,
+  initial,
+  today,
+  nowMin,
+  clock,
+  weekStart,
+  onPick,
+  onClose,
+  onCloseAutoFocus,
+}: {
+  item: SlotItem;
+  duplicate?: boolean;
+  // A suggested slot instead of the item's own place
+  initial?: Slot;
+  today: IsoDate;
+  nowMin: number;
+  clock: "24" | "12";
+  weekStart: "mon" | "sun";
+  onPick: (to: Slot) => Promise<unknown>;
+  onClose: () => void;
+  onCloseAutoFocus?: (e: Event) => void;
+}) {
+  const now = { today, nowMin };
+  const weekOf = (d: IsoDate) => viewRange("tydzien", d, weekStart).from;
+  // Taken once, so that the passing minutes do not move the preview
+  const [from] = useState(() => (initial ? null : searchFrom(item, duplicate, now)));
+  const [picked, setPicked] = useState<Slot | null>(initial ?? null);
+  // What is typed in the time field; null = the time of the slot
+  const [typed, setTyped] = useState<string | null>(null);
+  const [week, setWeek] = useState<IsoDate | null>(null);
+  const [hover, setHover] = useState<Slot | null>(null);
+  // By the first day of the week, 14 days each; null = failed to load
+  const [loaded, setLoaded] = useState<Record<IsoDate, SlotBusy[] | null>>({});
+  const saving = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  const firstWeek = weekOf(from ?? initial?.date ?? item.date);
+  // While a free day is being searched there is nothing to show yet
+  const slot = picked ?? (from === null || loaded[firstWeek] !== undefined ? firstSlot(item, from, loaded[firstWeek] ?? []) : null);
+  const shownWeek = week ?? (slot ? weekOf(slot.date) : firstWeek);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(shownWeek, i));
+  const known = loaded[shownWeek] ?? loaded[addDays(shownWeek, -7)];
+  const busy = known ?? [];
+
+  const missing = known || shownWeek in loaded ? null : shownWeek;
+  const excludeKey = duplicate ? null : item.key;
+  useEffect(() => {
+    if (missing === null) return;
+    let active = true;
+    loadSlotBusy(excludeKey, missing)
+      .catch(() => ({ ok: false as const }))
+      .then((r) => active && setLoaded((all) => ({ ...all, [missing]: r.ok ? r.busy : null })));
+    return () => {
+      active = false;
+    };
+  }, [missing, excludeKey]);
+
+  function choose(to: Slot) {
+    if (isPast(to, now)) return;
+    setPicked(to);
+    setTyped(null);
+    setHover(null);
+    setWeek(weekOf(to.date));
+  }
+  // A workout may end after midnight, so its dragging is limited by the start alone
+  const dragged = { key: item.key, startMin: slot?.startMin ?? 0, durationMin: 1440 - latestStart(item) };
+  const { preview, startDrag, suppressClick } = useGridDrag<typeof dragged>({
+    scroller,
+    hourHeight: HOUR,
+    onBlock: (_, r) => choose({ date: r.date, startMin: r.startMin }),
+  });
+  const shown = preview && !isPast(preview, now) ? preview : slot;
+
+  // The first view: the chosen time with a few hours before it
+  const scrolled = useRef(false);
+  const startMin = slot?.startMin;
+  useEffect(() => {
+    if (startMin === undefined || scrolled.current || !scroller.current) return;
+    scrolled.current = true;
+    scroller.current.scrollTop = (Math.min(480, Math.max(0, startMin - 300)) / 60) * HOUR - 6;
+  }, [startMin]);
+
+  const pointAt = (e: MouseEvent<HTMLElement>, date: IsoDate): Slot => {
+    const min = Math.floor((((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR) * 60) / 30) * 30;
+    return { date, startMin: Math.min(latestStart(item), Math.max(0, min)) };
+  };
+  // On another day the preview is a new element, so the arrows would lose focus
+  const block = useRef<HTMLButtonElement>(null);
+  const byKey = useRef(false);
+  useEffect(() => {
+    if (byKey.current) block.current?.focus();
+    byKey.current = false;
+  }, [picked]);
+  function moveByKey(e: KeyboardEvent) {
+    const step = { ArrowUp: [0, -15], ArrowDown: [0, 15], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+    if (!step || !slot) return;
+    e.preventDefault();
+    byKey.current = true;
+    choose({ date: addDays(slot.date, step[0]), startMin: Math.min(latestStart(item), Math.max(0, slot.startMin + step[1])) });
+  }
+  function type(text: string) {
+    setTyped(text);
+    const min = parseSlotTime(text);
+    if (min !== null && min <= latestStart(item) && slot) setPicked({ ...slot, startMin: min });
+  }
+
+  const typedMin = typed === null ? null : parseSlotTime(typed);
+  const typedError =
+    typed === null ? "" : typedMin === null ? "Wpisz godzinę, np. 18:30." : typedMin > latestStart(item) ? "Blok nie może przechodzić przez północ." : "";
+  const clash = slot && findClash(busy, slot.date, slot.startMin, item.durationMin);
+  const blocked = typedError || (slot && isPast(slot, now) ? "Ten termin już minął." : "");
+  const message =
+    blocked ||
+    (clash
+      ? `Masz już „${clash.title}” (${clockText(clash.startMin, clock)}–${clockText(clash.endMin, clock)}). Możesz zapisać mimo to.`
+      : known === null || (known === undefined && loaded[shownWeek] === null)
+        ? "Nie udało się wczytać zajętych terminów."
+        : "");
+  const isSame = !duplicate && slot?.date === item.date && slot.startMin === item.startMin;
+  const span = (s: Slot) => `${clockText(s.startMin, clock)}–${clockText(s.startMin + item.durationMin, clock)}`;
+
+  async function save() {
+    if (saving.current || !slot) return;
+    saving.current = true;
+    setSubmitting(true);
+    try {
+      await onPick(slot);
+    } catch {
+      // The parent shows the save error (toast); here only the button is unlocked
+    } finally {
+      saving.current = false;
+      setSubmitting(false);
+    }
+  }
+
+  const verb = duplicate ? "Duplikuj" : "Przenieś";
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        {...(onCloseAutoFocus && { onCloseAutoFocus })}
+        onEscapeKeyDown={(e) => preview && e.preventDefault()}
+        className="flex h-[min(760px,calc(100vh-48px))] w-[min(980px,calc(100vw-48px))] max-w-none flex-col gap-0 overflow-hidden rounded-[10px] border-black/[.07] bg-white p-0 outline-none sm:max-w-none"
+      >
+        <div className="flex items-start justify-between gap-4 pt-5 pr-[60px] pb-3.5 pl-6">
+          <div className="min-w-0">
+            <DialogTitle className="truncate text-lg leading-6 font-medium tracking-[-.01em]">{`${verb} „${item.title}”`}</DialogTitle>
+            <DialogPrimitive.Description className="m-0 mt-[3px] text-sm leading-5 text-[#6b6b73]">
+              {duplicate
+                ? item.workout
+                  ? "Kopia trafi do planu bez wyników."
+                  : "Powstanie jednorazowa kopia z zadaniami do zrobienia."
+                : item.recurring
+                  ? "Przeniesiesz tylko ten dzień. Całą serię zmienisz w „Edytuj”."
+                  : "Kliknij wolne miejsce albo przeciągnij blok."}
+            </DialogPrimitive.Description>
+          </div>
+          <div className="flex flex-none items-center gap-3">
+            <b aria-live="polite" className="text-sm font-medium tabular-nums">
+              {weekRange(days[0], days[6])}
+            </b>
+            <div className="inline-flex overflow-hidden rounded-md border border-black/10 shadow-xs">
+              <button type="button" aria-label="Poprzedni tydzień" className={NAV} disabled={shownWeek <= weekOf(today)} onClick={() => setWeek(addDays(shownWeek, -7))}>
+                <ChevronLeft size={15} aria-hidden="true" />
+              </button>
+              <button type="button" className={NAV} onClick={() => setWeek(weekOf(today))}>
+                Dziś
+              </button>
+              <button type="button" aria-label="Następny tydzień" className={NAV} onClick={() => setWeek(addDays(shownWeek, 7))}>
+                <ChevronRight size={15} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div ref={scroller} className="min-h-0 flex-1 overflow-y-scroll border-y border-black/[.07]">
+          <div className={cn(COLUMNS, "sticky top-0 z-[6] bg-white")}>
+            <div className="border-b border-black/[.07]" />
+            {days.map((d) => (
+              <div key={d} className="flex h-[46px] items-center justify-center gap-1.5 border-b border-l border-black/[.07] font-mono text-xs tracking-[.06em] text-[#6b6b73] uppercase">
+                <span>{DAYS[weekdayOf(d)]}</span>
+                <b
+                  className={cn(
+                    "grid h-7 min-w-7 place-items-center rounded-md px-[5px] text-sm font-semibold tracking-normal text-[#18181b]",
+                    d === today && "bg-[#18181b] text-white",
+                    d < today && "font-medium text-[#6b6b73]",
+                  )}
+                >
+                  {Number(d.slice(8))}
+                </b>
+              </div>
+            ))}
+          </div>
+          <div className={COLUMNS}>
+            <div aria-hidden="true">
+              {Array.from({ length: 24 }, (_, h) => (
+                <div key={h} style={{ height: HOUR }} className="-translate-y-[7px] pr-2 text-right font-mono text-xs leading-[14px] text-[#6b6b73] first:invisible">
+                  {clockText(h * 60, clock)}
+                </div>
+              ))}
+            </div>
+            {days.map((d) => {
+              const pieces = dayPieces(busy, d);
+              const places = new Map(layoutDay(pieces.map((p) => ({ key: p.key, startMin: p.from, durationMin: p.to - p.from }))).map((p) => [p.key, p]));
+              const pastMin = d < today ? 1440 : d === today ? nowMin : 0;
+              const ghost = !preview && hover?.date === d && !isPast(hover, now) && !(slot?.date === d && hover.startMin < slot.startMin + item.durationMin && hover.startMin + 30 > slot.startMin) ? hover : null;
+              return (
+                <div
+                  key={d}
+                  data-column={d}
+                  onClickCapture={suppressClick}
+                  onClick={(e) => !(e.target as Element).closest("button") && choose(pointAt(e, d))}
+                  onMouseMove={(e) => {
+                    const at = pointAt(e, d);
+                    if (hover?.date !== at.date || hover.startMin !== at.startMin) setHover(at);
+                  }}
+                  onMouseLeave={() => setHover(null)}
+                  style={{ height: 24 * HOUR, backgroundImage: `repeating-linear-gradient(to bottom,#ececef 0 1px,transparent 1px ${HOUR}px)` }}
+                  className={cn("relative border-l border-[#f0f0f2]", d < today ? "cursor-not-allowed" : "cursor-pointer")}
+                >
+                  <div
+                    className="pointer-events-none absolute inset-x-0 top-0 bg-[repeating-linear-gradient(135deg,rgba(0,0,0,.03)_0_6px,transparent_6px_12px)]"
+                    style={{ height: (pastMin / 60) * HOUR }}
+                  />
+                  {d === today && <div className="pointer-events-none absolute inset-x-0 z-[3] border-t-2 border-[#d0682a]" style={{ top: (nowMin / 60) * HOUR }} />}
+                  {pieces.map((p) => {
+                    const c = tint(p.color);
+                    const { col, cols } = places.get(p.key)!;
+                    const minutes = p.to - p.from;
+                    return (
+                      <div
+                        key={p.key}
+                        className={cn("pointer-events-none absolute overflow-hidden rounded-md border px-[7px] py-1 opacity-75", minutes < 36 && "py-px")}
+                        style={{ ...box(p.from, p.to), left: `calc(${(col / cols) * 100}% + 4px)`, width: `calc(${100 / cols}% - 8px)`, background: c.background, borderColor: c.border, color: c.text }}
+                      >
+                        <b className="block truncate text-xs leading-4 font-medium">{p.title}</b>
+                        {minutes >= 54 && (
+                          <small className="block font-mono text-[11px] leading-[15px] whitespace-nowrap">{`${clockText(p.from, clock)}–${clockText(p.to, clock)}`}</small>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {!duplicate && !isSame && item.date === d && (
+                    <div className="pointer-events-none absolute inset-x-1 overflow-hidden rounded-md border border-dashed border-[#a1a1aa] bg-white/80 px-[7px] py-1 text-xs leading-4 text-[#52525b]" style={box(item.startMin, item.startMin + item.durationMin)}>
+                      {`teraz ${clockText(item.startMin, clock)}`}
+                    </div>
+                  )}
+                  {ghost && (
+                    <div
+                      className="pointer-events-none absolute inset-x-1 rounded-md border border-dashed border-black/35 bg-black/[.03] px-[7px] py-[3px] font-mono text-[11px] leading-[15px] text-[#52525b]"
+                      style={box(ghost.startMin, ghost.startMin + item.durationMin)}
+                    >
+                      {span(ghost)}
+                    </div>
+                  )}
+                  {shown?.date === d && (
+                    <button
+                      ref={block}
+                      type="button"
+                      aria-label={`${item.title}, ${shortDay(d)} ${span(shown)}. Strzałki zmieniają termin.`}
+                      onPointerDown={(e) => startDrag(e, "move", { occurrence: dragged })}
+                      onKeyDown={moveByKey}
+                      style={box(shown.startMin, shown.startMin + item.durationMin)}
+                      className="absolute inset-x-[3px] z-[4] flex cursor-grab flex-col items-stretch justify-start overflow-hidden rounded-md bg-[#18181b] px-2 py-[5px] text-left text-white shadow-[0_0_0_2px_#fff,0_6px_16px_rgba(16,24,40,.28)] outline-none focus-visible:shadow-focus active:cursor-grabbing"
+                    >
+                      <b className="block truncate text-xs leading-4 font-semibold">{item.title}</b>
+                      <small className="block font-mono text-[11px] leading-[15px] whitespace-nowrap">{span(shown)}</small>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 py-3.5 pr-5 pl-6 text-sm">
+          <span className="min-w-[92px] font-medium">{slot && shortDay(slot.date)}</span>
+          <label className="flex items-center gap-2 text-[#52525b]">
+            od
+            <input
+              inputMode="numeric"
+              aria-label="Godzina startu"
+              aria-invalid={typedError !== ""}
+              disabled={!slot}
+              value={typed ?? (slot ? hhmm(slot.startMin) : "")}
+              onChange={(e) => type(e.target.value)}
+              className="h-9 w-[76px] rounded-md border border-black/10 bg-white px-2.5 font-mono text-sm text-[#18181b] outline-none focus-visible:shadow-focus"
+            />
+          </label>
+          <span className="font-mono text-[13px] text-[#52525b] tabular-nums">{slot && `do ${clockText(slot.startMin + item.durationMin, clock)}`}</span>
+          <span role="status" className="min-w-0 flex-1 pl-3.5 text-[13px] leading-[18px] text-[#8a4b08]">
+            {message}
+          </span>
+          <Button type="button" variant="outline" className="border-black/10" onClick={onClose}>
+            Anuluj
+          </Button>
+          <Button type="button" disabled={submitting || !slot || blocked !== "" || isSame} onClick={() => void save()}>
+            {slot && !isSame ? `${verb} na ${slotText(slot, clock)}` : verb}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
